@@ -4,7 +4,8 @@ declare(strict_types=1);
 
 /**
  * build.php — deterministic assembly of the src/ class tree into a single
- * scratch preview file (build/preview.php).
+ * scratch preview file (build/preview.php), plus generation of the
+ * per-extension file-badge icon stylesheet (src/assets/css/07-icons.css).
  *
  * THIS IS NOT YET THE REAL CUTOVER BUILD. Per docs/plans/01-architecture.md
  * §6 (Chunk 9), the shipped root index.php is only overwritten once the
@@ -16,7 +17,7 @@ declare(strict_types=1);
  *
  * Determinism contract: no wall-clock timestamps anywhere in the output.
  * Two consecutive runs against the same source tree and git HEAD must
- * produce byte-identical output:
+ * produce byte-identical output (both build/preview.php and 07-icons.css):
  *   php build.php && cp build/preview.php /tmp/_a && \
  *   php build.php && diff /tmp/_a build/preview.php
  */
@@ -26,12 +27,19 @@ const EVDIR_SRC_DIR = EVDIR_BUILD_ROOT . '/src';
 const EVDIR_OUT_DIR = EVDIR_BUILD_ROOT . '/build';
 const EVDIR_OUT_FILE = EVDIR_OUT_DIR . '/preview.php';
 
-// Icon system (docs/plans/03-design.md §4). The registry (source of truth for
-// the category set) is required so the build can assert every category has a
-// glyph and vice-versa.
-const EVDIR_ICON_DIR = EVDIR_SRC_DIR . '/assets/icons';
+// Icon system (docs/plans/03-design.md §4, issue #16). EvdirIconRegistry is the
+// single source of truth for the icon slug set (iconSlugs()), the extension →
+// category map (category()) and the per-category light/dark band colours
+// (colors()). build.php composes a light + dark SVG badge for every slug and
+// writes the full 07-icons.css from those bytes — the SVG bytes are generated
+// here, never hand-authored.
 const EVDIR_ICONS_CSS = EVDIR_SRC_DIR . '/assets/css/07-icons.css';
-const EVDIR_ICONS_SENTINEL = '/* BUILD:ICONS */';
+
+// Hard ceiling for the base64 icon payload (sum of the distinct base64 blobs,
+// i.e. slugs × 2 variants). The user has accepted a large, comprehensive icon
+// set; the ceiling only guards against an accidental runaway, it is NOT a
+// reason to truncate the extension list.
+const EVDIR_ICON_PAYLOAD_CEILING = 900 * 1024;
 
 require_once EVDIR_SRC_DIR . '/IconRegistry.php';
 
@@ -109,50 +117,167 @@ function evdir_fail(string $message): never
     exit(1);
 }
 
-/**
- * The category slugs that have an on-disk glyph, derived from the SVG
- * filenames in SORTED order (determinism: sorted glob, not glob order).
- *
- * @return list<string>
- */
-function evdir_icon_slugs_on_disk(): array
-{
-    $files = glob(EVDIR_ICON_DIR . '/*.svg') ?: [];
-    sort($files);
+// ===========================================================================
+// ICON GENERATION (issue #16) — coloured, self-labelled, dual-theme file badges
+// ===========================================================================
+//
+// Every slug in EvdirIconRegistry::iconSlugs() gets TWO compact SVG badges:
+// a light-theme variant (near-white page) and a dark-theme variant (dark page).
+// A badge is a rounded "page" rectangle with a folded top-right corner, a solid
+// category-colour band across the lower third, and the extension label
+// (uppercased, ≤4 chars) in contrasting text on the band. `folder` and
+// `generic` are special-cased (a folder glyph and an unlabelled page dot).
+//
+// The generated SVGs carry NO xmlns (so the raw bytes contain no `http`/`<script`
+// token and stay small); evdir_svg_to_data_uri() injects the required SVG
+// namespace at base64-encode time so the data-URI renders as a CSS background.
 
-    return array_map(static fn (string $f): string => basename($f, '.svg'), $files);
+/** One sRGB channel, linearised for the WCAG relative-luminance formula. */
+function evdir_srgb_channel(float $c): float
+{
+    return $c <= 0.03928 ? $c / 12.92 : (($c + 0.055) / 1.055) ** 2.4;
+}
+
+/** WCAG relative luminance of a #rrggbb colour. */
+function evdir_relative_luminance(string $hex): float
+{
+    $hex = ltrim($hex, '#');
+    $r = (float) hexdec(substr($hex, 0, 2)) / 255;
+    $g = (float) hexdec(substr($hex, 2, 2)) / 255;
+    $b = (float) hexdec(substr($hex, 4, 2)) / 255;
+
+    return 0.2126 * evdir_srgb_channel($r)
+        + 0.7152 * evdir_srgb_channel($g)
+        + 0.0722 * evdir_srgb_channel($b);
+}
+
+/** WCAG contrast ratio between two #rrggbb colours (1..21). */
+function evdir_contrast_ratio(string $a, string $b): float
+{
+    $la = evdir_relative_luminance($a);
+    $lb = evdir_relative_luminance($b);
+
+    return (max($la, $lb) + 0.05) / (min($la, $lb) + 0.05);
 }
 
 /**
- * Integrity check (design §4.5): every EvdirIconRegistry category MUST have a
- * matching SVG, and no SVG may exist without a category. Returns a list of
- * human-readable problems ([] when the two sets agree exactly).
- *
- * @return list<string>
+ * Choose white or near-black label text for whichever gives more contrast on
+ * the given band colour — keeps the label legible on both variants.
  */
-function evdir_icon_integrity_problems(): array
+function evdir_icon_text_color(string $band): string
 {
-    $onDisk = evdir_icon_slugs_on_disk();
-    $registry = EvdirIconRegistry::categories();
-
-    $problems = [];
-    foreach (array_diff($registry, $onDisk) as $missing) {
-        $problems[] = "category '{$missing}' has no src/assets/icons/{$missing}.svg";
-    }
-    foreach (array_diff($onDisk, $registry) as $orphan) {
-        $problems[] = "orphan icon '{$orphan}.svg' maps to no registry category";
-    }
-
-    return $problems;
+    return evdir_contrast_ratio($band, '#ffffff') >= evdir_contrast_ratio($band, '#16191d')
+        ? '#ffffff'
+        : '#16191d';
 }
 
 /**
- * Encode one monochrome SVG glyph as a base64 data-URI for use as a CSS mask.
+ * Page / border / fold / dot colours for a badge variant.
  *
- * The on-disk source SVGs deliberately omit the `xmlns` declaration so the
- * files stay free of any `http`/`https` token (a build/smoke-test invariant);
- * the SVG namespace is required for the data-URI to render as an image mask, so
- * it is injected here, at encode time, deterministically.
+ * @return array{page: string, border: string, fold: string, dot: string}
+ */
+function evdir_icon_page_palette(string $variant): array
+{
+    return $variant === 'dark'
+        ? ['page' => '#2a2f37', 'border' => '#454d57', 'fold' => '#363d47', 'dot' => '#9aa4b0']
+        : ['page' => '#ffffff', 'border' => '#ccd2da', 'fold' => '#e2e6ec', 'dot' => '#8b93a0'];
+}
+
+/** The page silhouette path (rounded rectangle with a folded top-right corner). */
+function evdir_icon_page_path(): string
+{
+    return 'M8 4H25L35 14V41Q35 44 32 44H8Q5 44 5 41V7Q5 4 8 4Z';
+}
+
+/**
+ * A labelled file badge (raw SVG, no xmlns): page + folded corner + colour band
+ * + the extension label. Font size steps down with label length so up to four
+ * characters fit inside the band.
+ */
+function evdir_icon_label_svg(string $label, string $bandLight, string $bandDark, string $variant): string
+{
+    $p = evdir_icon_page_palette($variant);
+    $band = $variant === 'dark' ? $bandDark : $bandLight;
+    $text = evdir_icon_text_color($band);
+
+    $len = strlen($label);
+    $fontSize = match (true) {
+        $len <= 1 => 15,
+        $len === 2 => 14,
+        $len === 3 => 12,
+        default => 10,
+    };
+
+    $safeLabel = htmlspecialchars($label, ENT_XML1 | ENT_QUOTES, 'UTF-8');
+
+    return '<svg viewBox="0 0 40 48">'
+        . '<path d="' . evdir_icon_page_path() . '" fill="' . $p['page'] . '" stroke="' . $p['border'] . '" stroke-width="1.5"/>'
+        . '<path d="M25 4L35 14H25Z" fill="' . $p['fold'] . '"/>'
+        . '<path d="M5 30H35V41Q35 44 32 44H8Q5 44 5 41Z" fill="' . $band . '"/>'
+        . '<text x="20" y="37" fill="' . $text . '" font-family="sans-serif" font-size="' . $fontSize . '" font-weight="700" text-anchor="middle" dominant-baseline="central">' . $safeLabel . '</text>'
+        . '</svg>';
+}
+
+/** The distinct folder badge (raw SVG, no xmlns): a two-tone accent folder. */
+function evdir_icon_folder_svg(string $variant): string
+{
+    [$back, $front] = $variant === 'dark'
+        ? ['#2563eb', '#60a5fa']
+        : ['#1c56c9', '#3b82f6'];
+
+    return '<svg viewBox="0 0 40 48">'
+        . '<path d="M5 14Q5 12 7 12H15L18 15H33Q35 15 35 17V36Q35 38 33 38H7Q5 38 5 36Z" fill="' . $back . '"/>'
+        . '<path d="M5 21H35V36Q35 38 33 38H7Q5 38 5 36Z" fill="' . $front . '"/>'
+        . '</svg>';
+}
+
+/** The generic fallback badge (raw SVG, no xmlns): a plain page with a dot. */
+function evdir_icon_generic_svg(string $variant): string
+{
+    $p = evdir_icon_page_palette($variant);
+
+    return '<svg viewBox="0 0 40 48">'
+        . '<path d="' . evdir_icon_page_path() . '" fill="' . $p['page'] . '" stroke="' . $p['border'] . '" stroke-width="1.5"/>'
+        . '<path d="M25 4L35 14H25Z" fill="' . $p['fold'] . '"/>'
+        . '<circle cx="20" cy="31" r="3.2" fill="' . $p['dot'] . '"/>'
+        . '</svg>';
+}
+
+/**
+ * The [light, dark] raw SVG pair for one slug. `folder` and `generic` are
+ * special-cased; every other slug is an extension whose category (and thus
+ * band colour) comes from EvdirIconRegistry, and whose label is the extension
+ * uppercased and truncated to four characters.
+ *
+ * @return array{0: string, 1: string}
+ */
+function evdir_icon_variants(string $slug): array
+{
+    if ($slug === 'folder') {
+        return [evdir_icon_folder_svg('light'), evdir_icon_folder_svg('dark')];
+    }
+    if ($slug === 'generic') {
+        return [evdir_icon_generic_svg('light'), evdir_icon_generic_svg('dark')];
+    }
+
+    $colors = EvdirIconRegistry::colors();
+    $category = EvdirIconRegistry::category($slug);
+    $pair = $colors[$category] ?? $colors['generic'];
+    $label = strtoupper(substr($slug, 0, 4));
+
+    return [
+        evdir_icon_label_svg($label, $pair[0], $pair[1], 'light'),
+        evdir_icon_label_svg($label, $pair[0], $pair[1], 'dark'),
+    ];
+}
+
+/**
+ * Encode a raw badge SVG as a base64 data-URI for a CSS `background-image`.
+ *
+ * The generated SVGs deliberately omit the `xmlns` declaration so the raw bytes
+ * carry no `http`/`https` token and stay compact; the SVG namespace is required
+ * for the data-URI to render as an image, so it is injected here, at encode
+ * time, deterministically.
  */
 function evdir_svg_to_data_uri(string $svg): string
 {
@@ -164,40 +289,84 @@ function evdir_svg_to_data_uri(string $svg): string
 }
 
 /**
- * Generate the per-category `--icon-glyph` CSS declarations that build.php
- * injects at the `/* BUILD:ICONS *​/` sentinel of 07-icons.css. One rule per
- * category, in sorted-slug order, each carrying the base64 data-URI of its
- * glyph. Fails the build loudly if the icon/registry sets disagree (§4.5).
+ * Build the complete src/assets/css/07-icons.css content: the `.ficon` base
+ * rule, one per-slug rule carrying the light + dark data-URIs as custom
+ * properties (`--ev-fi-l` / `--ev-fi-d`), and the theme-switch overrides.
+ *
+ * Theme wiring (design §2.1/§2.3): the light variant is the default; the OS
+ * dark preference (`@media (prefers-color-scheme: dark)`) swaps to the dark
+ * variant; the explicit `:root[data-theme=...]` toggle always WINS over the
+ * media query by higher specificity. Because the two big data-URIs are stored
+ * ONCE per slug as custom properties and the override rules merely re-point
+ * `background-image` at them, each SVG blob appears exactly once (slugs × 2
+ * base64 occurrences total) — the payload is not multiplied by the overrides.
  *
  * Exposed as a standalone function so tests can assert its output directly
  * without running a full build.
  */
 function evdir_build_icons_css(): string
 {
-    $problems = evdir_icon_integrity_problems();
-    if ($problems !== []) {
-        evdir_fail("icon integrity check failed:\n  - " . implode("\n  - ", $problems));
-    }
+    $slugs = EvdirIconRegistry::iconSlugs();
 
-    $out = '';
-    foreach (evdir_icon_slugs_on_disk() as $slug) {
-        $path = EVDIR_ICON_DIR . '/' . $slug . '.svg';
-        $svg = file_get_contents($path);
-        if ($svg === false) {
-            evdir_fail("could not read icon {$path}");
+    $defs = '';
+    foreach ($slugs as $slug) {
+        [$light, $dark] = evdir_icon_variants($slug);
+        if ($light === '' || $dark === '') {
+            evdir_fail("icon '{$slug}' is missing a light or dark variant");
         }
-
-        $svg = evdir_enforce_lf(trim($svg));
-        $uri = evdir_svg_to_data_uri($svg);
-        $out .= ".ficon-{$slug}{--icon-glyph:url(\"{$uri}\")}\n";
+        $defs .= sprintf(
+            "  .ficon-%s{--ev-fi-l:url(\"%s\");--ev-fi-d:url(\"%s\")}\n",
+            $slug,
+            evdir_svg_to_data_uri($light),
+            evdir_svg_to_data_uri($dark),
+        );
     }
 
-    return $out;
+    $header = "/* =========================================================================="
+        . "\n * 07-icons.css — per-extension file-type badges (design §4, issue #16)"
+        . "\n *"
+        . "\n * GENERATED BY build.php — DO NOT EDIT BY HAND. Re-run `php build.php`."
+        . "\n *"
+        . "\n * One distinct, full-colour, self-labelled badge per file extension, in two"
+        . "\n * theme variants (light + dark). Each `.ficon-<slug>` rule stores its light and"
+        . "\n * dark badge as base64 SVG data-URIs in the `--ev-fi-l` / `--ev-fi-d` custom"
+        . "\n * properties; the base `.ficon` rule paints the light variant, and the theme"
+        . "\n * overrides at the foot re-point `background-image` for dark. `background-image:"
+        . "\n * url(data:…)` is governed by `img-src 'self' data:` (allowed) — CSP-compliant,"
+        . "\n * no inline SVG in the DOM. Icons are decorative (`aria-hidden`); file type is"
+        . "\n * conveyed by the Type column (design §3.7/§3.8)."
+        . "\n * ======================================================================== */\n\n";
+
+    $open = "@layer components {\n"
+        . "  .ficon {\n"
+        . "    display: inline-block;\n"
+        . "    inline-size: 1.25rem;\n"
+        . "    block-size: 1.5rem;\n"
+        . "    flex: 0 0 auto;\n"
+        . "    vertical-align: text-bottom;\n"
+        . "    background-repeat: no-repeat;\n"
+        . "    background-position: center;\n"
+        . "    background-size: contain;\n"
+        . "    background-image: var(--ev-fi-l);\n"
+        . "  }\n\n"
+        . "  /* Per-extension file badges (light + dark data-URIs). Generated. */\n";
+
+    $close = "\n"
+        . "  /* Theme switching (design §2.1/§2.3): light is the default; the OS dark\n"
+        . "     preference swaps to the dark variant; the explicit data-theme toggle wins\n"
+        . "     over the media query via higher specificity. */\n"
+        . "  @media (prefers-color-scheme: dark) { .ficon { background-image: var(--ev-fi-d); } }\n"
+        . "  :root[data-theme=\"dark\"] .ficon { background-image: var(--ev-fi-d); }\n"
+        . "  :root[data-theme=\"light\"] .ficon { background-image: var(--ev-fi-l); }\n"
+        . "}\n";
+
+    return evdir_enforce_lf($header . $open . $defs . $close);
 }
 
 /**
- * Total bytes of the raw base64 icon payload (the sum of the encoded blob
- * lengths, excluding CSS scaffolding). Used for the byte-budget report.
+ * Total bytes of the distinct base64 icon payload (the sum of the encoded blob
+ * lengths, excluding CSS scaffolding). With the custom-property layout each
+ * blob appears once, so this is the true unique payload (slugs × 2 blobs).
  */
 function evdir_icon_payload_bytes(string $iconCss): int
 {
@@ -206,6 +375,97 @@ function evdir_icon_payload_bytes(string $iconCss): int
     }
 
     return array_sum(array_map('strlen', $m[1]));
+}
+
+/**
+ * Integrity check (design §4.5, issue #16): every slug must have BOTH a light
+ * and a dark variant rule in the generated CSS, each backed by a base64 SVG,
+ * and the total data-URI count must be exactly slugs × 2. Returns a list of
+ * human-readable problems ([] when everything is consistent).
+ *
+ * @return list<string>
+ */
+function evdir_icon_integrity_problems(?string $css = null): array
+{
+    $css ??= evdir_build_icons_css();
+    $slugs = EvdirIconRegistry::iconSlugs();
+    $problems = [];
+
+    foreach ($slugs as $slug) {
+        $pattern = '/\.ficon-' . preg_quote($slug, '/')
+            . '\{--ev-fi-l:url\("data:image\/svg\+xml;base64,[^"]+"\);'
+            . '--ev-fi-d:url\("data:image\/svg\+xml;base64,[^"]+"\)\}/';
+        if (preg_match($pattern, $css) !== 1) {
+            $problems[] = "slug '{$slug}' is missing a light and/or dark variant rule";
+        }
+    }
+
+    $found = substr_count($css, 'data:image/svg+xml;base64,');
+    $expected = count($slugs) * 2;
+    if ($found !== $expected) {
+        $problems[] = "expected {$expected} data-URIs (slugs × 2), found {$found}";
+    }
+
+    return $problems;
+}
+
+/**
+ * Payload report for the icon set. Exposed so a test can assert the numbers.
+ *
+ * @return array{slugs: int, icons: int, raw_bytes: int, base64_bytes: int, css_bytes: int}
+ */
+function evdir_icon_report(): array
+{
+    $css = evdir_build_icons_css();
+    $slugs = EvdirIconRegistry::iconSlugs();
+
+    $rawBytes = 0;
+    foreach ($slugs as $slug) {
+        [$light, $dark] = evdir_icon_variants($slug);
+        $rawBytes += strlen($light) + strlen($dark);
+    }
+
+    return [
+        'slugs' => count($slugs),
+        'icons' => count($slugs) * 2,
+        'raw_bytes' => $rawBytes,
+        'base64_bytes' => evdir_icon_payload_bytes($css),
+        'css_bytes' => strlen($css),
+    ];
+}
+
+/**
+ * Generate + integrity-check the icon CSS and write it to 07-icons.css. Fails
+ * the build on any integrity problem or if the payload blows the ceiling.
+ *
+ * @return array{slugs: int, icons: int, raw_bytes: int, base64_bytes: int, css_bytes: int}
+ */
+function evdir_write_icons_css(): array
+{
+    $css = evdir_build_icons_css();
+
+    $problems = evdir_icon_integrity_problems($css);
+    if ($problems !== []) {
+        evdir_fail("icon integrity check failed:\n  - " . implode("\n  - ", $problems));
+    }
+
+    $report = evdir_icon_report();
+    if ($report['base64_bytes'] > EVDIR_ICON_PAYLOAD_CEILING) {
+        evdir_fail(sprintf(
+            'icon base64 payload %.1f KB exceeds the %.0f KB ceiling',
+            $report['base64_bytes'] / 1024,
+            EVDIR_ICON_PAYLOAD_CEILING / 1024,
+        ));
+    }
+
+    if (!is_dir(dirname(EVDIR_ICONS_CSS))) {
+        evdir_fail('icon CSS output directory missing: ' . dirname(EVDIR_ICONS_CSS));
+    }
+    if (file_put_contents(EVDIR_ICONS_CSS, $css) === false) {
+        evdir_fail('could not write ' . EVDIR_ICONS_CSS);
+    }
+
+    return $report;
 }
 
 function evdir_build(): void
@@ -281,28 +541,31 @@ function evdir_build(): void
         exit(1);
     }
 
-    // Icon system: assert integrity (every category ⇔ one SVG) and generate the
-    // base64 glyph CSS. The actual inlining into the page happens at cutover
-    // (Chunk 9); here we exercise the generator + integrity check and report the
-    // payload budget. The sentinel must exist so the cutover build can inject.
-    $iconCss = evdir_build_icons_css();
-    $iconCount = substr_count($iconCss, 'data:image/svg+xml;base64,');
-    $iconPayload = evdir_icon_payload_bytes($iconCss);
-
-    $cssPartial = file_get_contents(EVDIR_ICONS_CSS);
-    if ($cssPartial === false || !str_contains($cssPartial, EVDIR_ICONS_SENTINEL)) {
-        evdir_fail('src/assets/css/07-icons.css is missing the ' . EVDIR_ICONS_SENTINEL . ' injection sentinel');
-    }
+    // Icon system (issue #16): generate the per-extension, dual-theme file-badge
+    // CSS from EvdirIconRegistry (slugs + colours) and write 07-icons.css. The
+    // generator asserts every slug has both variants and reports the payload.
+    $iconReport = evdir_write_icons_css();
 
     fwrite(STDOUT, sprintf(
-        "[build.php] OK — wrote %s (%d bytes)\n  included: %s\n  skipped:  %s\n  source commit: %s\n  icons: %d categories, base64 payload %.2f KB\n",
+        "[build.php] OK — wrote %s (%d bytes)\n"
+        . "  included: %s\n"
+        . "  skipped:  %s\n"
+        . "  source commit: %s\n"
+        . "  icons: %d slugs × 2 variants = %d icons\n"
+        . "  raw SVG payload: %.2f KB | base64 payload: %.2f KB (ceiling %.0f KB)\n"
+        . "  wrote %s (%.2f KB)\n",
         EVDIR_OUT_FILE,
         strlen($output),
         $included === [] ? '(none)' : implode(', ', $included),
         $skipped === [] ? '(none)' : implode(', ', $skipped),
         $stamp,
-        $iconCount,
-        $iconPayload / 1024,
+        $iconReport['slugs'],
+        $iconReport['icons'],
+        $iconReport['raw_bytes'] / 1024,
+        $iconReport['base64_bytes'] / 1024,
+        EVDIR_ICON_PAYLOAD_CEILING / 1024,
+        EVDIR_ICONS_CSS,
+        $iconReport['css_bytes'] / 1024,
     ));
 }
 
