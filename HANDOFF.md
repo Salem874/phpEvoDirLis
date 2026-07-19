@@ -58,14 +58,16 @@ php build.php && php -l index.php && php tests/run.php && bash tests/smoke.sh
 | 2026-07-19 | Chunk 0+1 (#2 ✅, #3) | ✅ | Scaffold, deterministic `build.php`→`build/preview.php`, `tests/run.php` harness; Enums, EvdirConfig, Html helpers. 21 tests. Commit `34b0329`. #3 stays open until EvdirView completes View.php. |
 | 2026-07-19 | Chunk 2 (#4 ✅) | ✅ | EvdirPath realpath jail; adversarial probe confirms containment. 45 tests. Commit `407aae0`. |
 | 2026-07-19 | Chunk 3 (#5 ✅) | ✅ | EvdirAuth (password_verify, regenerate, hardened cookies, session throttle, requireAuth/IP predicates) + EvdirCsrf (hash_equals). Per-IP file throttle deferred → #14. 61 tests. Commit pending. |
+| 2026-07-19 | Chunk 4 (#6 ✅) | ✅ | EvdirRequest single superglobal reader; selfUrl never reads PHP_SELF. 72 tests. Commit `e47eb66`. |
+| 2026-07-19 | Chunk 5 (#7 ✅) | ✅ | EvdirListing (DTO) + EvdirFileOps (jailed delete/create). Adversarial delete probe: root protected, all escapes refused. 99 tests. Commit pending. |
 
 ## Test/build status
 
-`php tests/run.php` → 61 green. `php build.php` includes Enums, Config, View, Path, Csrf, Auth.
+`php tests/run.php` → 99 green. `php build.php` includes Enums, Config, View, Path, Csrf, Auth, Request, Listing, FileOps.
 
 ## Next up
 
-Chunk 4 (#6) — EvdirRequest boundary (single superglobal reader; kills the PHP_SELF sink).
+Chunk 6 (#8) — hardened upload pipeline + zip-slip-safe extraction.
 
 ## Feature-expansion loop (after core lands)
 

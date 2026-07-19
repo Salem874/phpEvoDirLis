@@ -47,6 +47,7 @@ const EVDIR_CLASS_FILES = [
     'IconRegistry.php',
     'Request.php',
     'Listing.php',
+    'FileOps.php',
     'Upload.php',
     'Archive.php',
     'Thumbnail.php',
