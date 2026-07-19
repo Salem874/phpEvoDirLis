@@ -19,7 +19,7 @@ The single-file drop-in (`index.php` at repo root) is the product's value propos
 - Repo was **detached from the fork network** (was a fork of `GldRush98/Evoluted-Directory-Listing-Script`).
 - Several small `final class` files prefixed `Evdir`, **no namespaces / no Composer** — the build inlines everything.
 - Superglobals read in exactly one place (`EvdirRequest`); paths produced in one place (`EvdirPath::resolve`); output escaped in one place (`Html::*`); mutations pass one gate (`Auth::requireAuth` + `Csrf::validate`).
-- Icons: **30 monochrome category glyphs** themed via CSS `mask-image` + per-category colour tokens (so base64 SVGs can still theme). See `docs/plans/03-design.md` §4.
+- Icons: **per-extension full-colour badges** (734 extensions), each with **light + dark variants** that swap by theme; base64-inlined via a generated `07-icons.css`. Superseded the original 30-monochrome-mask design at user request (#16). `docs/plans/03-design.md` §4 is context only for the icon *approach*; a11y rules there still apply.
 - CSP: **per-request nonce**, no `'unsafe-inline'`; `img-src 'self' data:` for icons/thumbnails.
 
 ## Planning artifacts
@@ -72,11 +72,12 @@ php build.php && php -l index.php && php tests/run.php && bash tests/smoke.sh
 
 ## Next up
 
-- **Icon expansion (#15):** rework 7a from 30 shared glyphs to as-many-distinct-per-extension base64 SVGs as possible, driven by a comprehensive extension/mimetype list (user request). Approach pending confirmation.
-- **Chunk 7b (#9):** modern responsive CSS design system + vanilla JS + markup-contract doc (`docs/plans/04-markup-contract.md`).
-- **Chunk 8 (#10):** accessible template + dispatcher (CSP nonce, PRG).
-- **Chunk 9 (#11):** build cutover — overwrite root `index.php`.
-- **Chunk 10 (#12):** smoke suite + CI wrapper + README rewrite.
+- **Chunk 8 (#10):** accessible template (`src/template/page.php`) + `EvdirDispatcher` + `EvdirView` render, following `docs/plans/04-markup-contract.md`. CSP nonce, PRG 303, POST+CSRF mutations.
+- **Chunk 9 (#11):** build cutover — inline classes + CSS + JS + icons into root `index.php`; confirm final single-file size (icon payload ~838 KB base64).
+- **Chunk 10 (#12):** smoke suite (security test plan §4) + CI wrapper + README rewrite + CI test workflow.
+- Then: verification pass, then the dev-team feature-expansion loop.
+
+Deferred: per-IP throttle (#14).
 
 ## Automation
 
