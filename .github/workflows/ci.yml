@@ -1,0 +1,59 @@
+name: CI
+
+# The full test gate: build, lint, unit tests, and the security smoke suite.
+# Runs on every push and pull request against main and modernize-php85, on a
+# matrix of PHP 8.4 (the development floor) and PHP 8.5 (the target) — this
+# is how the project gets PHP 8.5 verification despite no local 8.5 binary
+# (docs/plans/01-architecture.md §4).
+on:
+  push:
+    branches: [main, modernize-php85]
+  pull_request:
+    branches: [main, modernize-php85]
+
+# Least-privilege: this workflow only reads the repo.
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: "PHP ${{ matrix.php-version }}"
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        php-version: ['8.4', '8.5']
+
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+
+      - name: Set up PHP ${{ matrix.php-version }}
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php-version }}
+          extensions: gd, fileinfo, zip, mbstring, intl
+          coverage: none
+
+      - name: Build (php build.php)
+        run: php build.php
+
+      - name: Assert the committed index.php matches a fresh build from src/
+        run: |
+          if ! git diff --exit-code -- index.php; then
+            echo "::error::index.php is out of date with src/ — run 'php build.php' and commit the result." >&2
+            exit 1
+          fi
+
+      - name: Lint the built file (php -l)
+        run: php -l index.php
+
+      - name: Unit tests (php tests/run.php)
+        run: php tests/run.php
+
+      - name: Security smoke suite (bash tests/smoke.sh)
+        run: bash tests/smoke.sh

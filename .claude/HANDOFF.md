@@ -67,6 +67,7 @@ php build.php && php -l index.php && php tests/run.php && bash tests/smoke.sh
 | 2026-07-19 | Chunk 7b (#9) | ✅ | 9 CSS partials (tokens/light-dark, container-query card reflow, dialog, states, print) + app.js (theme toggle, DnD upload, fetch progress, client filter, dialog delete-confirm) + `docs/plans/04-markup-contract.md`. Hand CSS ~22 KB, JS ~11 KB. 179 tests. Commit pending. |
 | 2026-07-19 | Chunk 8 (#10) | ✅ | EvdirView + accessible `template/page.php` + EvdirDispatcher (gate order, PRG 303, nonce CSP, full headers). build/preview.php is now a complete runnable single-file (~1.48 MB). Independent smoke test: stored+reflected XSS escaped, CSP nonce no-unsafe-inline, HttpOnly/SameSite cookies, no CDN, no inline style, CSRF-gated mutations, POST-only deletes, traversal jailed. 188 tests. Commit pending. |
 | 2026-07-19 | Chunk 9 (#11 cutover) | ✅ | `build.php` now writes the shipped root `index.php` (v6.0.0, stable version stamp — no per-commit churn). Legacy 3853-line file replaced by the 4617-line built single file (1.48 MB). Smoke test against the shipped file passes. 188 tests. Commit pending. |
+| 2026-07-19 | Chunk 10 (#12 ✅) | ✅ | `tests/smoke.sh` (27 security assertions incl. CSRF success path, both traversal forms, auth-gate fixture) + `tests/ci.sh` + `.github/workflows/ci.yml` (8.4+8.5 matrix, build-integrity gate) + README rewrite. 188 tests. Commit pending. **Core modernisation complete.** |
 
 ## Test/build status
 
