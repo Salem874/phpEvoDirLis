@@ -22,10 +22,17 @@ declare(strict_types=1);
  *   php build.php && diff /tmp/_a build/preview.php
  */
 
+// Product version stamped into the built index.php banner. Keep this the single
+// source of truth; the release workflow's BASE_VERSION should track its major.minor.
+const EVDIR_VERSION = 'v6.0.0';
+
 const EVDIR_BUILD_ROOT = __DIR__;
 const EVDIR_SRC_DIR = EVDIR_BUILD_ROOT . '/src';
 const EVDIR_OUT_DIR = EVDIR_BUILD_ROOT . '/build';
-const EVDIR_OUT_FILE = EVDIR_OUT_DIR . '/preview.php';
+// The shipped, single-file deliverable (post-cutover, Chunk 9): build.php now
+// writes the root index.php users deploy. `php build.php` regenerates it from
+// src/. build/app.css and build/app.js below are diagnostic scratch artifacts.
+const EVDIR_OUT_FILE = EVDIR_BUILD_ROOT . '/index.php';
 
 // Icon system (docs/plans/03-design.md §4, issue #16). EvdirIconRegistry is the
 // single source of truth for the icon slug set (iconSlugs()), the extension →
@@ -146,10 +153,12 @@ function evdir_strip_php_artifacts(string $code): string
  */
 function evdir_build_stamp(): string
 {
-    $sha = @shell_exec('git -C ' . escapeshellarg(EVDIR_BUILD_ROOT) . ' rev-parse --short HEAD 2>/dev/null');
-    $sha = is_string($sha) ? trim($sha) : '';
-
-    return $sha !== '' ? $sha : 'no-git';
+    // A STABLE version string, deliberately NOT the git commit SHA and NOT a
+    // wall-clock timestamp. The shipped index.php is a committed artifact; a
+    // per-commit SHA would make every rebuild differ from the committed file
+    // (rebuild -> new HEAD -> dirty tree, forever). A fixed version keeps the
+    // built index.php byte-identical across commits at the same source.
+    return EVDIR_VERSION;
 }
 
 /**
@@ -764,9 +773,11 @@ function evdir_build(): void
         //
         // Source commit: {$stamp}
         //
-        // This is a SCRATCH PREVIEW BUILD (build/preview.php), not the shipped
-        // root index.php — see docs/plans/01-architecture.md §6 Chunk 9 for the
-        // real cutover build.
+        // This IS the shipped single-file build: the complete application (all
+        // classes, the accessible template, and the inlined CSS/JS/SVG-icon
+        // assets) assembled into one drop-in file. Deploy this file alone.
+        // The user-editable configuration is the `EvdirConfig(...)` block below,
+        // between the "BEGIN/END USER CONFIG" markers.
         // =====================================================================
 
         PHP;

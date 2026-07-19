@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # tests/smoke_chunk8.sh — end-to-end smoke test for the Chunk-8 single-file app.
 #
-# Builds build/preview.php, serves it with `php -S` from a fixture directory
+# Builds index.php, serves it with `php -S` from a fixture directory
 # that contains a file whose name is a stored-XSS payload, then asserts:
 #   - GET / returns 200 and lists the fixture;
 #   - the XSS filename is HTML-escaped (no raw <script>alert(1) in the listing);
@@ -9,13 +9,13 @@
 #     X-Content-Type-Options / X-Frame-Options / Referrer-Policy;
 #   - the page references NO external CDN host (fully offline / self-contained);
 #   - there is NO inline style="" attribute in the served HTML;
-#   - `php -l build/preview.php` is clean.
+#   - `php -l index.php` is clean.
 #
 # Exits non-zero on the first failed assertion. Cleans up the server + fixture.
 set -u
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-PREVIEW="${REPO_ROOT}/build/preview.php"
+PREVIEW="${REPO_ROOT}/index.php"
 PORT="${SMOKE_PORT:-8123}"
 HOST="127.0.0.1"
 BASE="http://${HOST}:${PORT}"
@@ -49,13 +49,13 @@ echo "-- building --"
 if ! php "${REPO_ROOT}/build.php" >/dev/null 2>"${SERVER_LOG}"; then
   fail "php build.php failed"; cat "${SERVER_LOG}"; exit 1
 fi
-pass "php build.php produced build/preview.php ($(wc -c <"${PREVIEW}") bytes)"
+pass "php build.php produced index.php ($(wc -c <"${PREVIEW}") bytes)"
 
 # 2. php -l on the built file.
 if php -l "${PREVIEW}" >/dev/null 2>&1; then
-  pass "php -l build/preview.php clean"
+  pass "php -l index.php clean"
 else
-  fail "php -l build/preview.php reported errors"; php -l "${PREVIEW}"
+  fail "php -l index.php reported errors"; php -l "${PREVIEW}"
 fi
 
 # 3. Fixture with a stored-XSS filename (no '/' — illegal in a POSIX filename —

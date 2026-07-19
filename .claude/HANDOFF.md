@@ -66,17 +66,17 @@ php build.php && php -l index.php && php tests/run.php && bash tests/smoke.sh
 | 2026-07-19 | Icons rework (#16 ✅) | ✅ | Per-extension full-colour dual light/dark badges: 734 exts → 1,472 SVGs, ~838 KB base64 (generated 07-icons.css, gitignored). 167 tests. Commit `d09a3eb`. |
 | 2026-07-19 | Chunk 7b (#9) | ✅ | 9 CSS partials (tokens/light-dark, container-query card reflow, dialog, states, print) + app.js (theme toggle, DnD upload, fetch progress, client filter, dialog delete-confirm) + `docs/plans/04-markup-contract.md`. Hand CSS ~22 KB, JS ~11 KB. 179 tests. Commit pending. |
 | 2026-07-19 | Chunk 8 (#10) | ✅ | EvdirView + accessible `template/page.php` + EvdirDispatcher (gate order, PRG 303, nonce CSP, full headers). build/preview.php is now a complete runnable single-file (~1.48 MB). Independent smoke test: stored+reflected XSS escaped, CSP nonce no-unsafe-inline, HttpOnly/SameSite cookies, no CDN, no inline style, CSRF-gated mutations, POST-only deletes, traversal jailed. 188 tests. Commit pending. |
+| 2026-07-19 | Chunk 9 (#11 cutover) | ✅ | `build.php` now writes the shipped root `index.php` (v6.0.0, stable version stamp — no per-commit churn). Legacy 3853-line file replaced by the 4617-line built single file (1.48 MB). Smoke test against the shipped file passes. 188 tests. Commit pending. |
 
 ## Test/build status
 
-`php tests/run.php` → 188 green. `build/preview.php` is a complete runnable single-file app (~1.48 MB incl. 838 KB icons). Remaining: cutover to root index.php (9), smoke suite + CI + README (10).
+`php tests/run.php` → 188 green. **Root `index.php` is the shipped single-file build (1.48 MB).** `php build.php` regenerates it. Remaining: smoke suite + CI + README (10), then verification pass.
 
 ## Next up
 
-- **Chunk 8 (#10):** accessible template (`src/template/page.php`) + `EvdirDispatcher` + `EvdirView` render, following `docs/plans/04-markup-contract.md`. CSP nonce, PRG 303, POST+CSRF mutations.
-- **Chunk 9 (#11):** build cutover — inline classes + CSS + JS + icons into root `index.php`; confirm final single-file size (icon payload ~838 KB base64).
+- **Chunk 9 (#11):** cutover — point `build.php` at the root `index.php` so the shipped single file replaces the legacy 3853-line script; confirm final size (~1.48 MB, mostly the 838 KB icon set).
 - **Chunk 10 (#12):** smoke suite (security test plan §4) + CI wrapper + README rewrite + CI test workflow.
-- Then: verification pass, then the dev-team feature-expansion loop.
+- Then: verification pass, then the dev-team feature-expansion loop (#15 loop).
 
 Deferred: per-IP throttle (#14).
 
