@@ -46,7 +46,8 @@ return new EvdirConfig(
     // Allow deleting files.
     enableFileDeletion: true,
 
-    // Allow deleting empty directories.
+    // Allow deleting directories. NOTE: deletion is RECURSIVE — it removes the
+    // directory and everything inside it. There is no undo.
     enableDirectoryDeletion: true,
 
     // Automatically extract uploaded .zip files (still subject to the

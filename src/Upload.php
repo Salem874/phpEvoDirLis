@@ -82,7 +82,9 @@ final class EvdirUpload
         'webp' => ['image/webp'],
         'avif' => ['image/avif'],
         'bmp'  => ['image/bmp', 'image/x-ms-bmp', 'image/x-bmp'],
-        'svg'  => ['image/svg+xml', 'image/svg'],
+        // svg intentionally has no mapping — SVG upload is disallowed (stored
+        // XSS: served statically without the app CSP, its script runs
+        // in-origin). See issue #17 and EvdirConfig::$allowedUploadExtensions.
         'pdf'  => ['application/pdf', 'application/x-pdf'],
         'txt'  => ['text/plain'],
         'csv'  => ['text/csv', 'text/plain'],

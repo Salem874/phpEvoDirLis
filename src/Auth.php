@@ -213,12 +213,18 @@ final class EvdirAuth
     }
 
     /**
-     * Clear the authenticated state. Pure `$_SESSION` mutation, guarded so it
-     * runs safely under CLI without an active session.
+     * Clear the authenticated state and rotate the session id so a captured
+     * post-logout id cannot be reused (issue #17, defence in depth). The
+     * regenerate is guarded behind an active session so it stays a no-op — and
+     * doesn't fatal — under the CLI test harness that only seeds $_SESSION.
      */
     public function logout(): void
     {
         self::clearSessionAuth();
+
+        if (session_status() === PHP_SESSION_ACTIVE) {
+            session_regenerate_id(true);
+        }
     }
 
     /**

@@ -281,6 +281,30 @@ test('upload: PNG bytes named pic.jpg → BlockedType (MIME/extension mismatch)'
     assert_false(file_exists($upJail . '/pic.jpg'));
 });
 
+test('upload: evil.svg (script-bearing SVG) → BlockedType, not written (#17)', function () use ($upJail, $upIn): void {
+    // SVG served statically runs its <script> in the site origin (no app CSP),
+    // so it must be rejected regardless of it sniffing as image/svg+xml.
+    $u = evdir_up_maker(new EvdirConfig(), $upJail);
+    $svg = '<svg xmlns="http://www.w3.org/2000/svg"><script>alert(document.domain)</script></svg>';
+    $tmp = evdir_up_tmp($upIn, $svg);
+    assert_eq(UploadResult::BlockedType, $u->validate(evdir_up_row('evil.svg', $tmp), ''));
+    $tmp2 = evdir_up_tmp($upIn, $svg);
+    assert_eq([UploadResult::BlockedType], $u->handle(evdir_up_single('evil.svg', $tmp2), ''));
+    assert_false(file_exists($upJail . '/evil.svg'), 'SVG must never land in the served jail');
+});
+
+test('upload: note.txt (plain text) → Ok, written (#18)', function () use ($upJail, $upIn): void {
+    // txt/md/csv are advertised and must actually upload now that text/plain has
+    // a reachable MIME pairing.
+    $u = evdir_up_maker(new EvdirConfig(), $upJail);
+    $tmp = evdir_up_tmp($upIn, "just some plain text content\nsecond line\n");
+    assert_eq(UploadResult::Ok, $u->validate(evdir_up_row('note.txt', $tmp), ''));
+    $tmp2 = evdir_up_tmp($upIn, "just some plain text content\nsecond line\n");
+    assert_eq([UploadResult::Ok], $u->handle(evdir_up_single('note.txt', $tmp2), ''));
+    assert_true(file_exists($upJail . '/note.txt'), 'plain-text upload should be accepted');
+    @unlink($upJail . '/note.txt');
+});
+
 // ── Destination jailing ──────────────────────────────────────────────────────
 
 test('upload: out-of-jail relDir "../" → Failed, nothing escapes', function () use ($upBase, $upJail, $upIn): void {

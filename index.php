@@ -178,7 +178,10 @@ final class EvdirConfig
             'image/bmp',
             'image/webp',
             'image/avif',
-            'image/svg+xml',
+            // NOTE: image/svg+xml is deliberately NOT allowed — an uploaded SVG
+            // is served statically as image/svg+xml WITHOUT this app's CSP, so
+            // its embedded <script> would run in the site origin (stored XSS,
+            // same class as text/html). See issue #17 / docs/plans/02-security.md.
             'audio/mpeg',
             'audio/mp3',
             'audio/mp4',
@@ -202,6 +205,17 @@ final class EvdirConfig
             'text/csv',
             'text/markdown',
             'text/calendar',
+            // text/plain and the wav audio types are required so the txt/md/csv
+            // and wav extensions on allowedUploadExtensions actually have a
+            // reachable MIME pairing (issue #18). This does NOT weaken the RCE
+            // defence: the executable-extension denylist in EvdirUpload runs
+            // BEFORE the MIME check and rejects php/phtml/etc. regardless of the
+            // sniffed type. text/html stays excluded — it executes in-origin.
+            'text/plain',
+            'audio/x-wav',
+            'audio/wav',
+            'audio/wave',
+            'audio/vnd.wave',
             'application/pdf',
             'application/x-pdf',
             'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
@@ -226,7 +240,8 @@ final class EvdirConfig
          * @var list<string>
          */
         public readonly array $allowedUploadExtensions = [
-            'jpg', 'jpeg', 'png', 'gif', 'webp', 'avif', 'bmp', 'svg',
+            // svg intentionally omitted — see the image/svg+xml note above (#17).
+            'jpg', 'jpeg', 'png', 'gif', 'webp', 'avif', 'bmp',
             'pdf', 'txt', 'csv', 'md',
             'zip', 'tar', 'gz',
             'mp3', 'mp4', 'webm', 'ogg', 'flac', 'wav',
@@ -1463,12 +1478,18 @@ final class EvdirAuth
     }
 
     /**
-     * Clear the authenticated state. Pure `$_SESSION` mutation, guarded so it
-     * runs safely under CLI without an active session.
+     * Clear the authenticated state and rotate the session id so a captured
+     * post-logout id cannot be reused (issue #17, defence in depth). The
+     * regenerate is guarded behind an active session so it stays a no-op — and
+     * doesn't fatal — under the CLI test harness that only seeds $_SESSION.
      */
     public function logout(): void
     {
         self::clearSessionAuth();
+
+        if (session_status() === PHP_SESSION_ACTIVE) {
+            session_regenerate_id(true);
+        }
     }
 
     /**
@@ -3041,7 +3062,9 @@ final class EvdirUpload
         'webp' => ['image/webp'],
         'avif' => ['image/avif'],
         'bmp'  => ['image/bmp', 'image/x-ms-bmp', 'image/x-bmp'],
-        'svg'  => ['image/svg+xml', 'image/svg'],
+        // svg intentionally has no mapping — SVG upload is disallowed (stored
+        // XSS: served statically without the app CSP, its script runs
+        // in-origin). See issue #17 and EvdirConfig::$allowedUploadExtensions.
         'pdf'  => ['application/pdf', 'application/x-pdf'],
         'txt'  => ['text/plain'],
         'csv'  => ['text/csv', 'text/plain'],
@@ -4592,7 +4615,8 @@ return new EvdirConfig(
     // Allow deleting files.
     enableFileDeletion: true,
 
-    // Allow deleting empty directories.
+    // Allow deleting directories. NOTE: deletion is RECURSIVE — it removes the
+    // directory and everything inside it. There is no undo.
     enableDirectoryDeletion: true,
 
     // Automatically extract uploaded .zip files (still subject to the
