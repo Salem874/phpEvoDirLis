@@ -84,6 +84,7 @@ Deferred: per-IP throttle (#14).
 
 ## Automation
 
+- **CI status:** `.github/workflows/ci.yml` (8.4+8.5 matrix) is committed and valid, but GitHub returned `startup_failure` for both the push and pull_request runs on the feature branch — the standard cause is that Actions only registers/runs workflows once they're on the DEFAULT branch (`main`). Merging PR #20 lands the workflows on main and activates CI for subsequent pushes/PRs (and fires the release). Pre-merge, local verification stands in: 194 unit tests + 27 smoke assertions + the adversarial Fable 5 round (8.4 full; 8.5 static-scanned).
 - `.github/workflows/release.yml` — on merge to `main` touching `index.php`/`README.md` (or manual dispatch), packages a `phpEvoDirLis-vX.zip` (index.php + README + SHA-256) and publishes a GitHub Release. Tag = `v${BASE_VERSION}.${run_number}`.
 - CI test workflow to be added in Chunk 10.
 
