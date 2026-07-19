@@ -137,6 +137,34 @@ test('The listing renders real table semantics (caption, th scope, aria-sort)', 
     assert_true(str_contains($html, 'data-role="listing"'), 'the listing wrapper hook must be present');
 });
 
+test('The listing exposes explicit ARIA table roles that survive a card-view display change', function (): void {
+    $html = evdir_test_render_listing();
+    assert_true(str_contains($html, '<table class="listing__table" role="table">'), 'the table must carry an explicit role=table');
+    assert_true(str_contains($html, 'role="columnheader"'), 'column headers must carry role=columnheader');
+    assert_true(str_contains($html, 'role="rowheader"'), 'the name cell must carry role=rowheader');
+    assert_true(str_contains($html, 'role="cell"'), 'data cells must carry role=cell');
+    assert_true((bool) preg_match('/<tr class="listing__row" role="row"/', $html), 'body rows must carry an explicit role=row');
+});
+
+test('Each per-row Delete button carries a unique, escaped filename in its accessible name (2.5.3)', function (): void {
+    $html = evdir_test_render_listing();
+    // The visible "Delete" text is retained (Label in Name); the filename is
+    // appended in a visually-hidden span so identical buttons differ for AT.
+    assert_true((bool) preg_match('/>Delete<span class="visually-hidden"> [^<]/', $html), 'each delete button must append a visually-hidden filename after the visible "Delete"');
+    // That filename is a stored-XSS payload in the fixture — it must be escaped.
+    assert_false(str_contains($html, '<img src=x onerror'), 'the visually-hidden delete filename must be Html::esc-escaped');
+});
+
+test('Toolbar is a group; role=search sits only on the filter form; skip link is view-appropriate', function (): void {
+    $html = evdir_test_render_listing();
+    assert_true(str_contains($html, '<div role="group" aria-label="File actions" class="toolbar">'), 'the toolbar must be role=group, not role=search');
+    assert_true(str_contains($html, 'class="toolbar__search field" role="search"'), 'role=search must sit on the filter form only');
+    assert_true(str_contains($html, 'Skip to file list'), 'the listing view skip link targets the file list');
+    // The theme toggle + Clear button ship hidden (dead with JS off; app.js reveals them).
+    assert_true((bool) preg_match('/data-role="theme-toggle"[^>]*\shidden/', $html), 'the theme toggle must render with the hidden attribute');
+    assert_true((bool) preg_match('/data-role="clear-filter"[^>]*\shidden/', $html), 'the Clear button must render with the hidden attribute');
+});
+
 test('EvdirView renders the login view with a CSRF-bearing password form', function (): void {
     $_SESSION = [];
     $config = EvdirConfig::fromDefaults();
@@ -149,6 +177,9 @@ test('EvdirView renders the login view with a CSRF-bearing password form', funct
     assert_true(str_contains($html, 'type="password"'), 'the login view must have a password field');
     assert_true(str_contains($html, 'name="csrf"'), 'the login form must carry the CSRF field');
     assert_true(str_contains($html, 'Incorrect password.'), 'the login error must be surfaced');
+    // The skip link must be view-appropriate: there is no file list on login.
+    assert_true(str_contains($html, 'Skip to main content'), 'the login view skip link targets main content, not a file list');
+    assert_false(str_contains($html, 'Skip to file list'), 'the login view must not claim a "file list"');
     assert_true(str_contains($html, '<style nonce="nonceLOGIN">'), 'the login view must also carry the nonce');
     assert_eq(0, preg_match('/\sstyle\s*=\s*"/i', $html), 'the login view must have no inline style attribute');
 });

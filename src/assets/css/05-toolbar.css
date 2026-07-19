@@ -125,8 +125,11 @@
     --_btn-bd: var(--ev-danger-btn-bg);
   }
   .btn--danger:hover {
-    background-color: var(--ev-danger-hover);
-    border-color: var(--ev-danger-hover);
+    /* Dedicated button-surface hover token (NOT the text-hover --ev-danger-hover,
+       whose dark #ff8585 gives white only 2.35:1). Keeps white text >=4.5:1 in
+       both themes: 7.35:1 L (#a71f1f) / 5.46:1 D (#c62f2f). WCAG 1.4.3. */
+    background-color: var(--ev-danger-btn-hover);
+    border-color: var(--ev-danger-btn-hover);
   }
 
   /* Ghost / icon-ish buttons (theme toggle, per-row delete trigger) stay >=24px

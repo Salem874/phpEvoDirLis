@@ -80,10 +80,14 @@
 
   /* ---- Body rows ---- */
   .listing__row {
-    /* 2.4.11 Focus Not Obscured: keyboard focus must not park a row under the
-       sticky header. scroll-margin equal to the header height fixes it. */
-    scroll-margin-block-start: var(--ev-row-min-target);
     border-block-end: 1px solid var(--ev-border);
+  }
+  /* 2.4.11 Focus Not Obscured: keyboard focus must not park a focusable target
+     under the sticky header. The scroll-margin belongs on the actually-focusable
+     descendants (the name link + the delete button) — the <tr> itself is never
+     focused, so putting it there did nothing. */
+  .listing__row :is(a, button) {
+    scroll-margin-block-start: var(--ev-row-min-target);
   }
   .listing__row:hover {
     background-color: var(--ev-surface);
@@ -136,7 +140,6 @@
      ====================================================================== */
   @container listing (max-width: 640px) {
     .listing__table,
-    .listing__head,
     .listing__body,
     .listing__row,
     .listing__cell,
@@ -145,14 +148,12 @@
       display: block;
     }
 
-    /* Visually hide the header row; the table model / scope stays intact for
-       AT, and each cell gets its label from data-label instead. */
+    /* Remove the header row entirely in card view. The data-label pseudo-
+       elements replace the column headers and the toolbar Sort control remains,
+       so the three sort <button>s must NOT stay in the tab order invisibly
+       (2.4.7 Focus Visible). display:none takes them out of the tree. */
     .listing__head {
-      position: absolute;
-      inline-size: 1px;
-      block-size: 1px;
-      overflow: hidden;
-      clip-path: inset(50%);
+      display: none;
     }
 
     .listing__row {
@@ -204,12 +205,10 @@
      same breakpoint on the viewport so the reflow still happens. */
   @supports not (container-type: inline-size) {
     @media (max-width: 40rem) {
+      /* Same as the container-query card view: drop the header row entirely so
+         its sort <button>s leave the tab order (2.4.7). */
       .listing__head {
-        position: absolute;
-        inline-size: 1px;
-        block-size: 1px;
-        overflow: hidden;
-        clip-path: inset(50%);
+        display: none;
       }
       .listing__table,
       .listing__row,

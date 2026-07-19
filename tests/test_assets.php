@@ -130,8 +130,11 @@ test('evdir_build_js() is a self-contained IIFE referencing localStorage + addEv
     assert_true(str_contains($js, 'localStorage'), 'app.js must use localStorage (theme persistence)');
     assert_true(str_contains($js, 'addEventListener'), 'app.js must bind via addEventListener');
     assert_true(str_contains($js, 'DOMContentLoaded'), 'app.js must boot on DOMContentLoaded');
-    // CSP-safe progress: a custom property set by script, never an inline style attr
-    assert_true(str_contains($js, "setProperty(\"--ev-progress\""), 'app.js must drive progress via a custom property');
+    // Upload-outcome honesty (WCAG 3.3.1 / 4.1.3): the real server-rendered flash
+    // must surface via a fetch + a real navigation — never a hardcoded success.
+    assert_true(str_contains($js, 'fetch('), 'app.js must submit uploads via fetch');
+    assert_true(str_contains($js, 'redirect'), 'the upload fetch must control redirect handling (manual) so the one-shot PRG flash survives to the followed GET');
+    assert_false(str_contains($js, 'Upload complete'), 'app.js must NOT hardcode an "Upload complete." success announcement on the load path');
 
     printf("# app.js: %.2f KB (%d bytes)\n", strlen($js) / 1024, strlen($js));
 });

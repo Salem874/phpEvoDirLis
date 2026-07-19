@@ -76,14 +76,18 @@ function evdir_render_page(array $ctx): string
 <style nonce="<?= Html::attr($nonce) ?>"><?= $inlineCss ?></style>
 </head>
 <body>
+<?php if ($isListing): ?>
 <a class="skip-link" href="#main">Skip to file list</a>
+<?php else: ?>
+<a class="skip-link" href="#main">Skip to main content</a>
+<?php endif; ?>
 
 <div class="page">
   <header class="masthead">
     <div class="masthead__inner container">
       <h1 class="masthead__title"><?= Html::esc($headingTitle) ?></h1>
       <div class="masthead__utility">
-        <button type="button" class="btn btn--ghost" data-role="theme-toggle" aria-pressed="false">
+        <button type="button" class="btn btn--ghost" data-role="theme-toggle" aria-pressed="false" hidden>
           <span class="ficon" aria-hidden="true"></span>
           <span class="visually-hidden">Toggle dark theme</span>
           Theme
@@ -129,9 +133,9 @@ function evdir_render_page(array $ctx): string
   </nav>
 
   <main class="main container" id="main">
-    <div role="search" aria-label="File actions" class="toolbar">
+    <div role="group" aria-label="File actions" class="toolbar">
 <?php if ($config->enableFilterForm): ?>
-      <form method="get" action="" class="toolbar__search field">
+      <form method="get" action="" class="toolbar__search field" role="search" aria-label="Filter items">
         <input type="hidden" name="dir" value="<?= Html::attr($currentDir) ?>">
         <input type="hidden" name="order" value="<?= Html::attr($sortFieldVal) ?>">
         <input type="hidden" name="sort" value="<?= Html::attr($sortDirVal) ?>">
@@ -139,7 +143,7 @@ function evdir_render_page(array $ctx): string
         <input class="input" type="text" id="filter" name="filter" data-role="filter"
                value="<?= Html::attr($filterValue) ?>" inputmode="search"
                autocapitalize="off" autocomplete="off" placeholder="Filter by name…">
-        <button type="button" class="btn btn--sm" data-role="clear-filter">Clear</button>
+        <button type="button" class="btn btn--sm" data-role="clear-filter" hidden>Clear</button>
         <span class="visually-hidden" data-role="filter-status" id="filter-status" role="status" aria-live="polite"></span>
       </form>
 <?php endif; ?>
@@ -192,12 +196,12 @@ function evdir_render_page(array $ctx): string
     </div>
 <?php else: ?>
     <div class="listing" data-role="listing">
-      <table class="listing__table">
+      <table class="listing__table" role="table">
         <caption class="visually-hidden">Contents of <?= Html::esc($currentDir === '' ? 'the index' : $currentDir) ?></caption>
         <thead class="listing__head">
-          <tr>
+          <tr role="row">
 <?php foreach ($sortLabels as $sfKey => $sfLabel): $sc = $sort[$sfKey] ?? ['ariaSort' => 'none', 'ariaLabel' => $sfLabel, 'nextDir' => 'asc']; ?>
-            <th scope="col" aria-sort="<?= Html::attr($sc['ariaSort']) ?>">
+            <th scope="col" role="columnheader" aria-sort="<?= Html::attr($sc['ariaSort']) ?>">
               <form method="get" action="" class="listing__sortform">
                 <input type="hidden" name="dir" value="<?= Html::attr($currentDir) ?>">
                 <input type="hidden" name="sort" value="<?= Html::attr($sc['nextDir']) ?>">
@@ -208,36 +212,36 @@ function evdir_render_page(array $ctx): string
               </form>
             </th>
 <?php endforeach; ?>
-            <th scope="col">Type</th>
-            <th scope="col"><span class="visually-hidden">Actions</span></th>
+            <th scope="col" role="columnheader">Type</th>
+            <th scope="col" role="columnheader"><span class="visually-hidden">Actions</span></th>
           </tr>
         </thead>
         <tbody class="listing__body">
 <?php foreach ($directories as $dir): ?>
-          <tr class="listing__row" data-role="row" data-name="<?= Html::attr($dir['nameLower']) ?>">
-            <th scope="row" class="listing__cell listing__cell--name">
+          <tr class="listing__row" role="row" data-role="row" data-name="<?= Html::attr($dir['nameLower']) ?>">
+            <th scope="row" role="rowheader" class="listing__cell listing__cell--name">
               <span class="listing__name">
                 <span class="ficon ficon-folder" aria-hidden="true"></span>
                 <a class="listing__name-link" data-role="row-name" href="<?= Html::attrUrl($dir['url']) ?>"><?= Html::esc($dir['name']) ?></a>
               </span>
             </th>
-            <td class="listing__cell listing__cell--size" data-label="Size">—</td>
-            <td class="listing__cell listing__cell--modified" data-label="Modified">—</td>
-            <td class="listing__cell listing__cell--type" data-label="Type">Folder</td>
-            <td class="listing__cell listing__cell--actions" data-label="Actions">
+            <td class="listing__cell listing__cell--size" role="cell" data-label="Size">—</td>
+            <td class="listing__cell listing__cell--modified" role="cell" data-label="Modified">—</td>
+            <td class="listing__cell listing__cell--type" role="cell" data-label="Type">Folder</td>
+            <td class="listing__cell listing__cell--actions" role="cell" data-label="Actions">
 <?php if (!empty($dir['canDelete'])): ?>
               <form method="post" action="" data-confirm="<?= Html::attr($dir['name']) ?>">
                 <input type="hidden" name="csrf" value="<?= Html::attr($csrfToken) ?>">
                 <input type="hidden" name="deleteDir" value="<?= Html::attr($dir['relPath']) ?>">
-                <button type="submit" class="btn btn--danger btn--sm">Delete</button>
+                <button type="submit" class="btn btn--danger btn--sm">Delete<span class="visually-hidden"> <?= Html::esc($dir['name']) ?></span></button>
               </form>
 <?php endif; ?>
             </td>
           </tr>
 <?php endforeach; ?>
 <?php foreach ($files as $file): ?>
-          <tr class="listing__row" data-role="row" data-name="<?= Html::attr($file['nameLower']) ?>">
-            <th scope="row" class="listing__cell listing__cell--name">
+          <tr class="listing__row" role="row" data-role="row" data-name="<?= Html::attr($file['nameLower']) ?>">
+            <th scope="row" role="rowheader" class="listing__cell listing__cell--name">
               <span class="listing__name">
                 <span class="ficon ficon-<?= Html::attr($file['iconSlug']) ?>" aria-hidden="true"></span>
 <?php if (!empty($file['openNewTab'])): ?>
@@ -247,15 +251,15 @@ function evdir_render_page(array $ctx): string
 <?php endif; ?>
               </span>
             </th>
-            <td class="listing__cell listing__cell--size" data-label="Size"><?= Html::esc($file['sizeHuman']) ?></td>
-            <td class="listing__cell listing__cell--modified" data-label="Modified"><time datetime="<?= Html::attr($file['iso']) ?>"><?= Html::esc($file['human']) ?></time></td>
-            <td class="listing__cell listing__cell--type" data-label="Type"><?= Html::esc($file['typeLabel']) ?></td>
-            <td class="listing__cell listing__cell--actions" data-label="Actions">
+            <td class="listing__cell listing__cell--size" role="cell" data-label="Size"><?= Html::esc($file['sizeHuman']) ?></td>
+            <td class="listing__cell listing__cell--modified" role="cell" data-label="Modified"><time datetime="<?= Html::attr($file['iso']) ?>"><?= Html::esc($file['human']) ?></time></td>
+            <td class="listing__cell listing__cell--type" role="cell" data-label="Type"><?= Html::esc($file['typeLabel']) ?></td>
+            <td class="listing__cell listing__cell--actions" role="cell" data-label="Actions">
 <?php if (!empty($file['canDelete'])): ?>
               <form method="post" action="" data-confirm="<?= Html::attr($file['name']) ?>">
                 <input type="hidden" name="csrf" value="<?= Html::attr($csrfToken) ?>">
                 <input type="hidden" name="deleteFile" value="<?= Html::attr($file['relPath']) ?>">
-                <button type="submit" class="btn btn--danger btn--sm">Delete</button>
+                <button type="submit" class="btn btn--danger btn--sm">Delete<span class="visually-hidden"> <?= Html::esc($file['name']) ?></span></button>
               </form>
 <?php endif; ?>
             </td>

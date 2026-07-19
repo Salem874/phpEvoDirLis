@@ -90,6 +90,9 @@
     if (!toggle) {
       return;
     }
+    // Rendered hidden (dead with JS off — the OS drives the theme via
+    // light-dark()); reveal it now that JS can actually toggle.
+    toggle.hidden = false;
     var reflect = function () {
       toggle.setAttribute(
         "aria-pressed",
@@ -150,6 +153,11 @@
       apply();
     });
     var clear = qs('[data-role="clear-filter"]');
+    if (clear) {
+      // Rendered hidden (it does nothing with JS off); reveal now that the
+      // live filter is wired.
+      clear.hidden = false;
+    }
     on(clear, "click", function () {
       input.value = "";
       apply();
@@ -215,30 +223,60 @@
     });
   }
 
-  /* ---- upload progress via XHR (design §3.6, §5) -------------------------- */
+  /* ---- upload submit + progress (design §3.6, §5) -------------------------
+   *
+   * WCAG 3.3.1 / 4.1.3: the outcome the user (and AT) receives MUST be the real
+   * server-rendered result — never a hardcoded success line. The mutating POST
+   * answers with a PRG 303 that carries a ONE-SHOT session flash, consumed by
+   * the very next GET. The old XHR path auto-followed that 303 (consuming the
+   * flash into a response it threw away) and then did a SECOND location.reload()
+   * — a third request that finds NO flash, so even a REJECTED upload showed an
+   * empty region and was announced as a bogus success.
+   *
+   * Fix: fetch with redirect:"manual" so we do NOT follow (and thus do NOT
+   * consume) the 303's flash, then perform a REAL browser navigation whose
+   * followed GET consumes the flash and renders the true outcome (success OR
+   * error). Only a neutral in-progress status is announced from here.
+   * ---------------------------------------------------------------------- */
 
   function initUploadProgress() {
     var form = qs('[data-role="upload-form"]');
-    if (!form || typeof window.FormData === "undefined" || typeof window.XMLHttpRequest === "undefined") {
+    if (!form) {
+      return;
+    }
+    // No-JS / no-fetch fallback: let the plain multipart POST proceed natively;
+    // the server's followed GET renders the outcome flash without us.
+    if (typeof window.fetch === "undefined" || typeof window.FormData === "undefined") {
       return;
     }
     var wrap = qs('[data-role="progress-wrap"]', form);
     var bar = qs('[data-role="progress"]', form);
     var live = qs('[data-role="progress-status"]', form);
 
-    var setPct = function (pct) {
-      if (bar) {
-        bar.value = pct;
-        bar.setAttribute("aria-valuenow", String(pct));
-      }
-      if (wrap) {
-        // CSP-safe: a custom property set by trusted script, NOT a style attr.
-        wrap.style.setProperty("--ev-progress", String(pct));
-      }
-    };
     var announce = function (msg) {
       if (live) {
         live.textContent = msg;
+      }
+    };
+    // fetch() cannot stream upload-byte progress, so the native <progress> runs
+    // in its INDETERMINATE (busy) state for the duration — an honest "working"
+    // indicator rather than a fabricated percentage.
+    var showBusy = function () {
+      if (wrap) {
+        wrap.hidden = false;
+      }
+      if (bar) {
+        bar.removeAttribute("value"); /* -> indeterminate <progress> */
+        bar.setAttribute("aria-busy", "true");
+      }
+    };
+    var hideBusy = function () {
+      if (wrap) {
+        wrap.hidden = true;
+      }
+      if (bar) {
+        bar.setAttribute("value", "0");
+        bar.removeAttribute("aria-busy");
       }
     };
 
@@ -248,31 +286,36 @@
         return; /* nothing chosen — let the native form behaviour proceed */
       }
       ev.preventDefault();
-      var data = new FormData(form);
-      var xhr = new XMLHttpRequest();
-      xhr.open((form.getAttribute("method") || "post").toUpperCase(), form.getAttribute("action") || "", true);
-      if (wrap) {
-        wrap.hidden = false;
-      }
-      setPct(0);
+      showBusy();
       announce("Uploading " + input.files.length + " file(s)…");
-      if (xhr.upload) {
-        xhr.upload.addEventListener("progress", function (e) {
-          if (e.lengthComputable) {
-            setPct(Math.round((e.loaded / e.total) * 100));
+
+      fetch(form.action, {
+        method: "POST",
+        body: new FormData(form),
+        redirect: "manual", /* do NOT follow the 303 -> keep the flash intact */
+        credentials: "same-origin",
+      })
+        .then(function (response) {
+          var target = "";
+          try {
+            // Usually opaque (unreadable) for a manual-redirect response; when
+            // it is, fall back to re-GETting the current directory, which still
+            // renders the flash the POST just set.
+            target =
+              (response && response.headers && response.headers.get("Location")) || "";
+          } catch (e) {
+            target = "";
           }
+          // A REAL navigation: its followed GET consumes the flash and shows the
+          // server's true success/error message.
+          window.location.assign(target || form.action);
+        })
+        .catch(function () {
+          // Genuine network failure — report it honestly (never as success) and
+          // restore the form for a retry.
+          announce("Upload failed. Please try again.");
+          hideBusy();
         });
-      }
-      xhr.addEventListener("load", function () {
-        setPct(100);
-        announce("Upload complete.");
-        // Reflect the server's PRG result / refreshed listing.
-        window.location.reload();
-      });
-      xhr.addEventListener("error", function () {
-        announce("Upload failed. Please try again.");
-      });
-      xhr.send(data);
     });
   }
 

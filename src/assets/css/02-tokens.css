@@ -17,9 +17,12 @@
  *    light-dark(), under @media (prefers-color-scheme: dark) AND under the
  *    [data-theme] overrides (single source -> two emitted forms).
  *
- * Contrast (WCAG AA, computed — design §2.2): text 16.9:1 L / 14.77:1 D;
+ * Contrast (WCAG AA, recomputed — design §2.2): text 16.9:1 L / 14.77:1 D;
  * muted 5.93:1 / 7.12:1; accent-link 6.34:1 / 6.78:1; danger 5.62:1 / ~5.9:1;
- * white-on-accent-button 6.34:1 / 4.89:1; border-strong 3.06:1 / ~3.1:1.
+ * white-on-accent-button (rest) 6.34:1 / 4.89:1, (hover) 8.39:1 / 5.73:1;
+ * white-on-danger-button (rest) 5.62:1 / 6.16:1, (hover) 7.35:1 / 5.46:1;
+ * border-strong (non-text 1.4.11, vs worst-case --ev-surface) 3.25:1 L /
+ * 3.28:1 D (both clear the 3:1 floor; vs --ev-bg 3.49:1 L / 3.69:1 D).
  * ======================================================================== */
 
 @layer tokens {
@@ -31,17 +34,18 @@
     --ev-surface: light-dark(#f6f7f9, #1e2227);
     --ev-surface-2: light-dark(#eceef2, #262b31);
     --ev-border: light-dark(#d6dae0, #2c3238);
-    --ev-border-strong: light-dark(#9098a1, #4a525b);
+    --ev-border-strong: light-dark(#838a93, #6a727c);
     --ev-text: light-dark(#1a1d21, #e6e9ec);
     --ev-text-muted: light-dark(#5b6570, #9aa4b0);
     --ev-accent: light-dark(#0f5bc4, #5aa0ff);
     --ev-accent-hover: light-dark(#0c4aa0, #7cb2ff);
     --ev-accent-btn-bg: light-dark(#0f5bc4, #1c6fd6);
-    --ev-accent-btn-hover: light-dark(#0c4aa0, #2a7ce0);
+    --ev-accent-btn-hover: light-dark(#0c4aa0, #1a63c8);
     --ev-on-accent: #ffffff;
     --ev-danger: light-dark(#c62828, #ff6b6b);
     --ev-danger-btn-bg: light-dark(#c62828, #b03535);
     --ev-danger-hover: light-dark(#a71f1f, #ff8585);
+    --ev-danger-btn-hover: light-dark(#a71f1f, #c62f2f);
     --ev-on-danger: #ffffff;
     --ev-success: light-dark(#1a7a3f, #4ade80);
     --ev-focus-ring: light-dark(#0f5bc4, #7cb2ff);
@@ -118,7 +122,7 @@
       --ev-surface: #f6f7f9;
       --ev-surface-2: #eceef2;
       --ev-border: #d6dae0;
-      --ev-border-strong: #9098a1;
+      --ev-border-strong: #838a93;
       --ev-text: #1a1d21;
       --ev-text-muted: #5b6570;
       --ev-accent: #0f5bc4;
@@ -128,6 +132,7 @@
       --ev-danger: #c62828;
       --ev-danger-btn-bg: #c62828;
       --ev-danger-hover: #a71f1f;
+      --ev-danger-btn-hover: #a71f1f;
       --ev-success: #1a7a3f;
       --ev-focus-ring: #0f5bc4;
       --ev-shadow-color: #1a1d21;
@@ -144,16 +149,17 @@
         --ev-surface: #1e2227;
         --ev-surface-2: #262b31;
         --ev-border: #2c3238;
-        --ev-border-strong: #4a525b;
+        --ev-border-strong: #6a727c;
         --ev-text: #e6e9ec;
         --ev-text-muted: #9aa4b0;
         --ev-accent: #5aa0ff;
         --ev-accent-hover: #7cb2ff;
         --ev-accent-btn-bg: #1c6fd6;
-        --ev-accent-btn-hover: #2a7ce0;
+        --ev-accent-btn-hover: #1a63c8;
         --ev-danger: #ff6b6b;
         --ev-danger-btn-bg: #b03535;
         --ev-danger-hover: #ff8585;
+        --ev-danger-btn-hover: #c62f2f;
         --ev-success: #4ade80;
         --ev-focus-ring: #7cb2ff;
         --ev-shadow-color: #000000;
@@ -167,16 +173,17 @@
       --ev-surface: #1e2227;
       --ev-surface-2: #262b31;
       --ev-border: #2c3238;
-      --ev-border-strong: #4a525b;
+      --ev-border-strong: #6a727c;
       --ev-text: #e6e9ec;
       --ev-text-muted: #9aa4b0;
       --ev-accent: #5aa0ff;
       --ev-accent-hover: #7cb2ff;
       --ev-accent-btn-bg: #1c6fd6;
-      --ev-accent-btn-hover: #2a7ce0;
+      --ev-accent-btn-hover: #1a63c8;
       --ev-danger: #ff6b6b;
       --ev-danger-btn-bg: #b03535;
       --ev-danger-hover: #ff8585;
+      --ev-danger-btn-hover: #c62f2f;
       --ev-success: #4ade80;
       --ev-focus-ring: #7cb2ff;
       --ev-shadow-color: #000000;
@@ -187,7 +194,7 @@
       --ev-surface: #f6f7f9;
       --ev-surface-2: #eceef2;
       --ev-border: #d6dae0;
-      --ev-border-strong: #9098a1;
+      --ev-border-strong: #838a93;
       --ev-text: #1a1d21;
       --ev-text-muted: #5b6570;
       --ev-accent: #0f5bc4;
@@ -197,6 +204,7 @@
       --ev-danger: #c62828;
       --ev-danger-btn-bg: #c62828;
       --ev-danger-hover: #a71f1f;
+      --ev-danger-btn-hover: #a71f1f;
       --ev-success: #1a7a3f;
       --ev-focus-ring: #0f5bc4;
       --ev-shadow-color: #1a1d21;
