@@ -41,6 +41,43 @@ const EVDIR_ICONS_CSS = EVDIR_SRC_DIR . '/assets/css/07-icons.css';
 // reason to truncate the extension list.
 const EVDIR_ICON_PAYLOAD_CEILING = 900 * 1024;
 
+// Hand-written CSS design system (docs/plans/03-design.md §6, Chunk 7b). These
+// partials are authored by hand and concatenated, in EXPLICIT order, with the
+// build-generated 07-icons.css spliced in at its numbered position. The single
+// @layer declaration is emitted once, before the partials, so the cascade is
+// order-independent (design §6.1). app.js is the vanilla, dependency-free
+// interaction layer (design §5); it is returned verbatim (LF-normalised).
+const EVDIR_CSS_DIR = EVDIR_SRC_DIR . '/assets/css';
+const EVDIR_APP_JS = EVDIR_SRC_DIR . '/assets/app.js';
+const EVDIR_OUT_CSS = EVDIR_OUT_DIR . '/app.css';
+const EVDIR_OUT_JS = EVDIR_OUT_DIR . '/app.js';
+
+/**
+ * The CSS layer order, declared once at the top of the assembled stylesheet.
+ * 07-icons.css already scopes its rules to @layer components.
+ */
+const EVDIR_CSS_LAYER_DECL = '@layer reset, tokens, base, components, utilities;';
+
+/**
+ * Explicit concatenation order for the stylesheet. '07-icons.css' is the
+ * build-GENERATED partial (evdir_build_icons_css()); every other entry is a
+ * hand-written file under src/assets/css/.
+ *
+ * @var list<string>
+ */
+const EVDIR_CSS_PARTIALS = [
+    '01-reset.css',
+    '02-tokens.css',
+    '03-base.css',
+    '04-layout.css',
+    '05-toolbar.css',
+    '06-listing.css',
+    '07-icons.css',
+    '08-dialog.css',
+    '09-states.css',
+    '10-print.css',
+];
+
 require_once EVDIR_SRC_DIR . '/IconRegistry.php';
 
 /**
@@ -468,6 +505,88 @@ function evdir_write_icons_css(): array
     return $report;
 }
 
+// ===========================================================================
+// CSS + JS ASSEMBLY (Chunk 7b) — the inlined <style> / <script> inputs
+// ===========================================================================
+//
+// evdir_build_css() concatenates the layer declaration + the ordered partials
+// (07-icons.css is generated in-memory here, byte-identical to the on-disk
+// file). evdir_build_js() returns app.js. Both are the inputs the Chunk 9
+// cutover will inline into the shipped page; for now they are exposed so tests
+// can assert them and so the build writes them to build/ for inspection.
+
+/**
+ * Light, deterministic CSS minify: strip block comments and collapse blank
+ * lines / trailing whitespace. Deliberately conservative — it must NOT break
+ * @layer / @media / @container / @supports blocks or `data:` URIs.
+ *
+ * Safety note on comment stripping: a base64 `data:` payload uses the alphabet
+ * [A-Za-z0-9+/=]; `*` is NOT a base64 character, so the token `/` + `*` can
+ * never occur inside an icon data-URI. Stripping `/* … *\/` is therefore safe.
+ */
+function evdir_light_minify_css(string $css): string
+{
+    $css = preg_replace('#/\*.*?\*/#s', '', $css) ?? $css;
+    $css = evdir_enforce_lf($css);
+    // Drop trailing whitespace on every line, then collapse blank-line runs.
+    $css = preg_replace('/[ \t]+\n/', "\n", $css) ?? $css;
+    $css = preg_replace('/\n{2,}/', "\n", $css) ?? $css;
+
+    return trim($css) . "\n";
+}
+
+/**
+ * Assemble the complete stylesheet string: the single @layer order declaration
+ * followed by every partial in EVDIR_CSS_PARTIALS order. 07-icons.css is taken
+ * from the generator (not disk) so this function is self-contained and
+ * deterministic regardless of build ordering. Light-minified at the end.
+ *
+ * Determinism: no timestamps, fixed partial order, LF only — two runs against
+ * the same source tree produce byte-identical output.
+ */
+function evdir_build_css(): string
+{
+    $parts = [EVDIR_CSS_LAYER_DECL];
+
+    foreach (EVDIR_CSS_PARTIALS as $name) {
+        if ($name === '07-icons.css') {
+            // Build-generated partial (already @layer components-scoped).
+            $parts[] = evdir_build_icons_css();
+            continue;
+        }
+
+        $path = EVDIR_CSS_DIR . '/' . $name;
+        if (!is_file($path)) {
+            evdir_fail("CSS partial not found: {$path}");
+        }
+        $raw = file_get_contents($path);
+        if ($raw === false) {
+            evdir_fail("could not read CSS partial {$path}");
+        }
+        $parts[] = evdir_enforce_lf($raw);
+    }
+
+    return evdir_light_minify_css(implode("\n", $parts));
+}
+
+/**
+ * Return the vanilla interaction layer (src/assets/app.js), LF-normalised. Kept
+ * verbatim (no minify) so it stays safe and deterministic — app.js is already
+ * a compact single IIFE with no dependencies.
+ */
+function evdir_build_js(): string
+{
+    if (!is_file(EVDIR_APP_JS)) {
+        evdir_fail('app.js not found: ' . EVDIR_APP_JS);
+    }
+    $js = file_get_contents(EVDIR_APP_JS);
+    if ($js === false) {
+        evdir_fail('could not read ' . EVDIR_APP_JS);
+    }
+
+    return evdir_enforce_lf(rtrim($js, "\n") . "\n");
+}
+
 function evdir_build(): void
 {
     if (!is_dir(EVDIR_SRC_DIR)) {
@@ -546,6 +665,18 @@ function evdir_build(): void
     // generator asserts every slug has both variants and reports the payload.
     $iconReport = evdir_write_icons_css();
 
+    // CSS + JS design system (Chunk 7b): assemble the inlined-<style>/<script>
+    // inputs and write them to build/ for inspection. These are NOT inlined into
+    // index.php yet — that is the Chunk 9 cutover.
+    $cssOut = evdir_build_css();
+    if (file_put_contents(EVDIR_OUT_CSS, $cssOut) === false) {
+        evdir_fail('could not write ' . EVDIR_OUT_CSS);
+    }
+    $jsOut = evdir_build_js();
+    if (file_put_contents(EVDIR_OUT_JS, $jsOut) === false) {
+        evdir_fail('could not write ' . EVDIR_OUT_JS);
+    }
+
     fwrite(STDOUT, sprintf(
         "[build.php] OK — wrote %s (%d bytes)\n"
         . "  included: %s\n"
@@ -553,7 +684,8 @@ function evdir_build(): void
         . "  source commit: %s\n"
         . "  icons: %d slugs × 2 variants = %d icons\n"
         . "  raw SVG payload: %.2f KB | base64 payload: %.2f KB (ceiling %.0f KB)\n"
-        . "  wrote %s (%.2f KB)\n",
+        . "  wrote %s (%.2f KB)\n"
+        . "  wrote %s (%.2f KB) | wrote %s (%.2f KB)\n",
         EVDIR_OUT_FILE,
         strlen($output),
         $included === [] ? '(none)' : implode(', ', $included),
@@ -566,6 +698,10 @@ function evdir_build(): void
         EVDIR_ICON_PAYLOAD_CEILING / 1024,
         EVDIR_ICONS_CSS,
         $iconReport['css_bytes'] / 1024,
+        EVDIR_OUT_CSS,
+        strlen($cssOut) / 1024,
+        EVDIR_OUT_JS,
+        strlen($jsOut) / 1024,
     ));
 }
 

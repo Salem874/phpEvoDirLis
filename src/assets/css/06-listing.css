@@ -1,0 +1,235 @@
+/* ==========================================================================
+ * 06-listing.css — the file/directory listing (design §1.2/§1.3, §2.4, §3.2,
+ * §3.5)
+ *
+ * ONE table (folders partitioned first, then files). Wide screens: a real
+ * table with a sticky header. Narrow screens: a container query turns each row
+ * into a stacked card (NO horizontal scroll at 320px — hard requirement,
+ * design §2.4). <table> semantics are preserved; only the visual presentation
+ * changes, and each <td> carries a data-label for the card view.
+ * ======================================================================== */
+
+@layer components {
+  /* The listing wrapper is the QUERY CONTAINER — we care about ITS width, not
+     the viewport's (design §2.4). content-visibility on the wrapper keeps long
+     listings cheap to render offscreen. */
+  .listing {
+    container-type: inline-size;
+    container-name: listing;
+    inline-size: 100%;
+    content-visibility: auto;
+    contain-intrinsic-size: auto 40rem;
+  }
+
+  .listing__table {
+    inline-size: 100%;
+    border-collapse: collapse;
+    font-size: var(--ev-text-base);
+  }
+
+  /* Sticky header sits at the top of the scroll container with a solid surface
+     bg so rows don't bleed through (design §2.4). */
+  .listing__head th {
+    position: sticky;
+    inset-block-start: 0;
+    z-index: 1;
+    background-color: var(--ev-surface);
+    text-align: start;
+    font-size: var(--ev-text-sm);
+    font-weight: 600;
+    color: var(--ev-text-muted);
+    border-block-end: 1px solid var(--ev-border-strong);
+    padding: var(--ev-space-2) var(--ev-space-3);
+    white-space: nowrap;
+  }
+
+  /* Sortable header hosts a real <button> (design §3.2); aria-sort lives on the
+     <th>. A glyph shows direction and is aria-hidden (state is in aria-sort). */
+  .listing__sort {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--ev-space-1);
+    min-block-size: var(--ev-row-min-target);
+    padding: 0;
+    background: none;
+    border: 0;
+    color: inherit;
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .listing__sort:hover {
+    color: var(--ev-accent);
+  }
+  .listing__sort-glyph::after {
+    content: "";
+    color: var(--ev-text-muted);
+  }
+  th[aria-sort="ascending"] .listing__sort-glyph::after {
+    content: " \2191"; /* up arrow */
+    color: var(--ev-accent);
+  }
+  th[aria-sort="descending"] .listing__sort-glyph::after {
+    content: " \2193"; /* down arrow */
+    color: var(--ev-accent);
+  }
+  th[aria-sort="ascending"],
+  th[aria-sort="descending"] {
+    color: var(--ev-text);
+  }
+
+  /* ---- Body rows ---- */
+  .listing__row {
+    /* 2.4.11 Focus Not Obscured: keyboard focus must not park a row under the
+       sticky header. scroll-margin equal to the header height fixes it. */
+    scroll-margin-block-start: var(--ev-row-min-target);
+    border-block-end: 1px solid var(--ev-border);
+  }
+  .listing__row:hover {
+    background-color: var(--ev-surface);
+  }
+  .listing__cell {
+    padding: var(--ev-space-2) var(--ev-space-3);
+    vertical-align: middle;
+  }
+  .listing__cell--name {
+    font-weight: 500;
+  }
+  .listing__cell--size,
+  .listing__cell--modified {
+    color: var(--ev-text-muted);
+    font-size: var(--ev-text-sm);
+    white-space: nowrap;
+  }
+  .listing__cell--size {
+    text-align: end;
+    font-variant-numeric: tabular-nums;
+  }
+  .listing__cell--type {
+    color: var(--ev-text-muted);
+    font-size: var(--ev-text-sm);
+  }
+  .listing__cell--actions {
+    text-align: end;
+  }
+
+  /* Name = icon + link. Baseline-align icon with text; long names wrap instead
+     of forcing overflow (design §2.4). */
+  .listing__name {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--ev-space-2);
+    min-inline-size: 0;
+  }
+  .listing__name-link {
+    overflow-wrap: anywhere;
+    hyphens: auto;
+  }
+  /* Row filtered out by the client-side JS filter. */
+  .listing__row[hidden] {
+    display: none;
+  }
+
+  /* ======================================================================
+     NARROW (container < 640px): table -> stacked cards. Container query on
+     .listing (design §2.4). No element may force horizontal overflow at 320px.
+     ====================================================================== */
+  @container listing (max-width: 640px) {
+    .listing__table,
+    .listing__head,
+    .listing__body,
+    .listing__row,
+    .listing__cell,
+    .listing__table th,
+    .listing__table td {
+      display: block;
+    }
+
+    /* Visually hide the header row; the table model / scope stays intact for
+       AT, and each cell gets its label from data-label instead. */
+    .listing__head {
+      position: absolute;
+      inline-size: 1px;
+      block-size: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+    }
+
+    .listing__row {
+      display: grid;
+      grid-template-columns: max-content 1fr;
+      gap: var(--ev-space-1) var(--ev-space-3);
+      padding: var(--ev-space-3);
+      margin-block-end: var(--ev-space-3);
+      border: 1px solid var(--ev-border);
+      border-radius: var(--ev-radius-2);
+      box-shadow: var(--ev-shadow-1);
+    }
+
+    /* The name spans the full card width as its heading. */
+    .listing__cell--name {
+      grid-column: 1 / -1;
+      font-size: var(--ev-text-base);
+      font-weight: 600;
+      padding-block-end: var(--ev-space-1);
+      border-block-end: 1px solid var(--ev-border);
+      margin-block-end: var(--ev-space-1);
+    }
+
+    /* Meta cells become "Label  value" rows via the data-label pseudo-element. */
+    .listing__cell {
+      display: grid;
+      grid-template-columns: subgrid;
+      grid-column: 1 / -1;
+      padding: var(--ev-space-1) 0;
+      text-align: start;
+    }
+    .listing__cell[data-label]::before {
+      content: attr(data-label);
+      color: var(--ev-text-muted);
+      font-size: var(--ev-text-xs);
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.02em;
+    }
+    .listing__cell--size {
+      text-align: start;
+    }
+    .listing__cell--actions {
+      text-align: start;
+    }
+  }
+
+  /* Fallback for engines without container queries (evergreen −2): mirror the
+     same breakpoint on the viewport so the reflow still happens. */
+  @supports not (container-type: inline-size) {
+    @media (max-width: 40rem) {
+      .listing__head {
+        position: absolute;
+        inline-size: 1px;
+        block-size: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+      }
+      .listing__table,
+      .listing__row,
+      .listing__cell,
+      .listing__table th,
+      .listing__table td {
+        display: block;
+      }
+      .listing__row {
+        margin-block-end: var(--ev-space-3);
+        border: 1px solid var(--ev-border);
+        border-radius: var(--ev-radius-2);
+        padding: var(--ev-space-3);
+      }
+      .listing__cell[data-label]::before {
+        content: attr(data-label) ": ";
+        color: var(--ev-text-muted);
+        font-size: var(--ev-text-xs);
+        font-weight: 600;
+      }
+    }
+  }
+}

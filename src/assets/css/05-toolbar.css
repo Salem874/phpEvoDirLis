@@ -1,0 +1,157 @@
+/* ==========================================================================
+ * 05-toolbar.css — toolbar, filter, buttons, form controls
+ * (design §1.1 item 4, §2.4, §3.5). Min target size 24x24 (WCAG 2.2 2.5.8).
+ * ======================================================================== */
+
+@layer components {
+  /* ---- Toolbar: a wrapping flex row; the filter grows, actions stay put
+     (design §2.4). Labelled aria-label="File actions" (a group, NOT a single
+     role=toolbar widget — design §3.4). ---- */
+  .toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: end;
+    gap: var(--ev-space-3);
+    padding: var(--ev-space-3);
+    background-color: var(--ev-surface);
+    border: 1px solid var(--ev-border);
+    border-radius: var(--ev-radius-2);
+  }
+  .toolbar__search {
+    flex: 1 1 12rem;
+    min-inline-size: 0;
+  }
+  .toolbar__group {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: end;
+    gap: var(--ev-space-2);
+  }
+
+  /* ---- Field: a stacked label + control block. ---- */
+  .field {
+    display: flex;
+    flex-direction: column;
+    gap: var(--ev-space-1);
+    min-inline-size: 0;
+  }
+  .field__label {
+    font-size: var(--ev-text-sm);
+    font-weight: 600;
+    color: var(--ev-text-muted);
+  }
+
+  /* ---- Text-ish controls: inputs and selects share a resting boundary that
+     is the SOLE control boundary, so it uses --ev-border-strong (>=3:1,
+     design §2.2). ---- */
+  .input,
+  .select {
+    inline-size: 100%;
+    min-block-size: var(--ev-row-min-target);
+    padding: var(--ev-space-2) var(--ev-space-3);
+    color: var(--ev-text);
+    background-color: var(--ev-bg);
+    border: 1px solid var(--ev-border-strong);
+    border-radius: var(--ev-radius-1);
+    font-size: var(--ev-text-base);
+    transition: border-color var(--ev-dur-fast) var(--ev-ease-standard),
+      box-shadow var(--ev-dur-fast) var(--ev-ease-standard);
+  }
+  .input:focus-visible,
+  .select:focus-visible {
+    border-color: var(--ev-accent);
+    box-shadow: var(--ev-shadow-focus);
+    outline: 2px solid transparent; /* ring is the box-shadow; keep for HCM */
+    outline-offset: 2px;
+  }
+  .input[aria-invalid="true"] {
+    border-color: var(--ev-danger);
+  }
+  .input::placeholder {
+    color: var(--ev-text-muted);
+    opacity: 1;
+  }
+
+  /* ---- Buttons ---- */
+  .btn {
+    --_btn-bg: var(--ev-surface-2);
+    --_btn-fg: var(--ev-text);
+    --_btn-bd: var(--ev-border-strong);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--ev-space-2);
+    /* Comfortable primary target; never below the 24x24 floor (2.5.8). */
+    min-block-size: var(--ev-row-min-target);
+    min-inline-size: 2.75rem;
+    padding: var(--ev-space-2) var(--ev-space-4);
+    color: var(--_btn-fg);
+    background-color: var(--_btn-bg);
+    border: 1px solid var(--_btn-bd);
+    border-radius: var(--ev-radius-1);
+    font-size: var(--ev-text-base);
+    font-weight: 600;
+    line-height: 1.2;
+    text-decoration: none;
+    cursor: pointer;
+    transition: background-color var(--ev-dur-fast) var(--ev-ease-standard),
+      border-color var(--ev-dur-fast) var(--ev-ease-standard),
+      box-shadow var(--ev-dur-fast) var(--ev-ease-standard);
+  }
+  .btn:hover {
+    background-color: color-mix(in srgb, var(--_btn-bg) 88%, var(--ev-text));
+  }
+  .btn:disabled,
+  .btn[aria-disabled="true"] {
+    opacity: 0.55;
+    cursor: not-allowed;
+  }
+
+  /* Primary: solid accent surface, always white text (design §2.2 pairings). */
+  .btn--primary {
+    --_btn-bg: var(--ev-accent-btn-bg);
+    --_btn-fg: var(--ev-on-accent);
+    --_btn-bd: var(--ev-accent-btn-bg);
+  }
+  .btn--primary:hover {
+    background-color: var(--ev-accent-btn-hover);
+    border-color: var(--ev-accent-btn-hover);
+  }
+
+  /* Danger: solid danger surface, white text; used for Delete confirm. */
+  .btn--danger {
+    --_btn-bg: var(--ev-danger-btn-bg);
+    --_btn-fg: var(--ev-on-danger);
+    --_btn-bd: var(--ev-danger-btn-bg);
+  }
+  .btn--danger:hover {
+    background-color: var(--ev-danger-hover);
+    border-color: var(--ev-danger-hover);
+  }
+
+  /* Ghost / icon-ish buttons (theme toggle, per-row delete trigger) stay >=24px
+     via padding even when the glyph is small (design §3.5). */
+  .btn--ghost {
+    --_btn-bg: transparent;
+    --_btn-bd: transparent;
+    padding: var(--ev-space-2);
+    min-inline-size: var(--ev-row-min-target);
+  }
+  .btn--ghost:hover {
+    background-color: var(--ev-surface-2);
+  }
+  .btn--sm {
+    min-block-size: 1.75rem; /* 28px, still clears the 24px floor */
+    min-inline-size: 1.75rem;
+    padding: var(--ev-space-1) var(--ev-space-3);
+    font-size: var(--ev-text-sm);
+  }
+
+  /* Native controls pick up the accent colour (checkbox/radio/progress). */
+  .toolbar input[type="checkbox"],
+  .toolbar input[type="radio"] {
+    accent-color: var(--ev-accent);
+    inline-size: 1.1rem;
+    block-size: 1.1rem;
+  }
+}

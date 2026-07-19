@@ -1,0 +1,108 @@
+/* ==========================================================================
+ * 04-layout.css — page shell, container, header, breadcrumb, footer
+ * (design §2.4, §1.1). Logical properties throughout for RTL-readiness.
+ * ======================================================================== */
+
+@layer base {
+  /* Page shell: a single-column grid, content centred and gutter-padded.
+     Rows: header / breadcrumb / (toolbar+flash+main flow) / footer. The main
+     region grows to fill the viewport height (design §2.4). */
+  .page {
+    display: grid;
+    grid-template-rows: auto auto 1fr auto;
+    min-block-size: 100vh;
+    min-block-size: 100dvh;
+  }
+
+  /* Centred, width-capped content column reused by every band. */
+  .container {
+    inline-size: 100%;
+    max-inline-size: var(--ev-container-max);
+    margin-inline: auto;
+    padding-inline: var(--ev-gutter);
+  }
+
+  /* ---- Header / masthead (design §1.1 item 2) ---- */
+  .masthead {
+    border-block-end: 1px solid var(--ev-border);
+    background-color: var(--ev-surface);
+  }
+  .masthead__inner {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--ev-space-3);
+    padding-block: var(--ev-space-3);
+  }
+  .masthead__title {
+    margin: 0;
+    min-inline-size: 0; /* allow the title to shrink/wrap, not overflow */
+  }
+  /* Top-right utility cluster: theme toggle + logout (consistent position). */
+  .masthead__utility {
+    display: flex;
+    align-items: center;
+    gap: var(--ev-space-2);
+  }
+
+  /* ---- Breadcrumb (design §1.1 item 3) ---- */
+  .crumb {
+    padding-block: var(--ev-space-2);
+  }
+  .crumb__list {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--ev-space-1) var(--ev-space-2);
+    list-style: none;
+    padding: 0;
+    margin: 0;
+    font-size: var(--ev-text-sm);
+  }
+  .crumb__item {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--ev-space-1) var(--ev-space-2);
+  }
+  /* Separator drawn with a decorative pseudo-element (no extra DOM). */
+  .crumb__item + .crumb__item::before {
+    content: "/";
+    color: var(--ev-text-muted);
+  }
+  .crumb__link {
+    color: var(--ev-accent);
+  }
+  /* The current directory is not a link and reads muted (aria-current="page"). */
+  .crumb__current {
+    color: var(--ev-text-muted);
+    font-weight: 600;
+  }
+
+  /* ---- Main region ---- */
+  .main {
+    padding-block: var(--ev-space-4) var(--ev-space-6);
+  }
+  /* When the listing is empty, centre the empty-state block (progressive
+     :has() enhancement — no-op where unsupported, design §2.4). */
+  .main:has(.empty-state) {
+    display: grid;
+    place-items: center;
+  }
+
+  /* ---- Footer (design §1.1 item 8) ---- */
+  .footer {
+    border-block-start: 1px solid var(--ev-border);
+    background-color: var(--ev-surface);
+    color: var(--ev-text-muted);
+    font-size: var(--ev-text-sm);
+  }
+  .footer__inner {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--ev-space-2);
+    padding-block: var(--ev-space-4);
+  }
+}

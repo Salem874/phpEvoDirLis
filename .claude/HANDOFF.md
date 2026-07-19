@@ -63,10 +63,12 @@ php build.php && php -l index.php && php tests/run.php && bash tests/smoke.sh
 | 2026-07-19 | Chunk 6 (#8 ✅) | ✅ | EvdirUpload (ordered validation, ext+MIME+denylist, double-ext/null-byte defence) + EvdirArchive (staged zip-slip-safe, bomb caps) + upload .htaccess asset. Independent RCE probe: all payload disguises blocked, zip-slip escapes nothing. 134 tests. Commit `1692f42`. |
 | 2026-07-19 | Chunk 7a (#9) | ✅ | EvdirIconRegistry (357 ext → 30 category glyphs + a11y labels) + 30 base64 SVG masks (10.25 KB) + EvdirThumbnail (bomb-guarded). 159 tests. Commit `4f3140e`. **Being revised — user wants per-extension distinct icons; see Next up.** |
 | 2026-07-19 | Repo hygiene | ✅ | Detached fork; `.claude/` MEMORY/CONTEXT/HANDOFF added; release GitHub Action (`.github/workflows/release.yml`) packaging index.php+README into a ZIP on merge to main. |
+| 2026-07-19 | Icons rework (#16 ✅) | ✅ | Per-extension full-colour dual light/dark badges: 734 exts → 1,472 SVGs, ~838 KB base64 (generated 07-icons.css, gitignored). 167 tests. Commit `d09a3eb`. |
+| 2026-07-19 | Chunk 7b (#9) | ✅ | 9 CSS partials (tokens/light-dark, container-query card reflow, dialog, states, print) + app.js (theme toggle, DnD upload, fetch progress, client filter, dialog delete-confirm) + `docs/plans/04-markup-contract.md`. Hand CSS ~22 KB, JS ~11 KB. 179 tests. Commit pending. |
 
 ## Test/build status
 
-`php tests/run.php` → 159 green. Build includes Enums, Config, View, Path, Csrf, Auth, IconRegistry, Request, Listing, FileOps, Upload, Archive, Thumbnail. Remaining src: Dispatcher + View render + template + CSS/JS assets.
+`php tests/run.php` → 179 green. All classes built except Dispatcher + EvdirView render; CSS partials + app.js + generated icon CSS ready to inline. Remaining: template + dispatcher (Chunk 8), cutover (9), smoke/docs (10).
 
 ## Next up
 
