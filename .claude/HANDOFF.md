@@ -65,10 +65,11 @@ php build.php && php -l index.php && php tests/run.php && bash tests/smoke.sh
 | 2026-07-19 | Repo hygiene | ✅ | Detached fork; `.claude/` MEMORY/CONTEXT/HANDOFF added; release GitHub Action (`.github/workflows/release.yml`) packaging index.php+README into a ZIP on merge to main. |
 | 2026-07-19 | Icons rework (#16 ✅) | ✅ | Per-extension full-colour dual light/dark badges: 734 exts → 1,472 SVGs, ~838 KB base64 (generated 07-icons.css, gitignored). 167 tests. Commit `d09a3eb`. |
 | 2026-07-19 | Chunk 7b (#9) | ✅ | 9 CSS partials (tokens/light-dark, container-query card reflow, dialog, states, print) + app.js (theme toggle, DnD upload, fetch progress, client filter, dialog delete-confirm) + `docs/plans/04-markup-contract.md`. Hand CSS ~22 KB, JS ~11 KB. 179 tests. Commit pending. |
+| 2026-07-19 | Chunk 8 (#10) | ✅ | EvdirView + accessible `template/page.php` + EvdirDispatcher (gate order, PRG 303, nonce CSP, full headers). build/preview.php is now a complete runnable single-file (~1.48 MB). Independent smoke test: stored+reflected XSS escaped, CSP nonce no-unsafe-inline, HttpOnly/SameSite cookies, no CDN, no inline style, CSRF-gated mutations, POST-only deletes, traversal jailed. 188 tests. Commit pending. |
 
 ## Test/build status
 
-`php tests/run.php` → 179 green. All classes built except Dispatcher + EvdirView render; CSS partials + app.js + generated icon CSS ready to inline. Remaining: template + dispatcher (Chunk 8), cutover (9), smoke/docs (10).
+`php tests/run.php` → 188 green. `build/preview.php` is a complete runnable single-file app (~1.48 MB incl. 838 KB icons). Remaining: cutover to root index.php (9), smoke suite + CI + README (10).
 
 ## Next up
 

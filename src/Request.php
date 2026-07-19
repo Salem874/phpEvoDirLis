@@ -150,6 +150,40 @@ final class EvdirRequest
     }
 
     /**
+     * The jail-relative file targeted for deletion via a POST form, or null.
+     *
+     * Destructive actions are POST-only in v6 (docs/plans/02-security.md §3.4,
+     * V10 / V6): the per-row Delete control is a `<form method="post">` carrying
+     * a hidden `deleteFile` field, never a `?deleteFile=` GET link. This is the
+     * accessor the dispatcher gates behind auth + CSRF before touching the FS.
+     * (The legacy GET accessor deleteFileTarget() is retained only for tests /
+     * back-compat and is NOT used for mutation.)
+     */
+    public function postDeleteFileTarget(): ?string
+    {
+        return isset($this->post['deleteFile']) ? (string) $this->post['deleteFile'] : null;
+    }
+
+    /**
+     * The jail-relative directory targeted for deletion via a POST form, or null.
+     * POST-only, gated exactly like postDeleteFileTarget().
+     */
+    public function postDeleteDirTarget(): ?string
+    {
+        return isset($this->post['deleteDir']) ? (string) $this->post['deleteDir'] : null;
+    }
+
+    /**
+     * True if a logout was requested (the masthead `<button name="logout">`
+     * POST form). Logout is a POST so it is CSRF-protected and cannot be
+     * triggered by a cross-site GET.
+     */
+    public function wantsLogout(): bool
+    {
+        return isset($this->post['logout']);
+    }
+
+    /**
      * The raw `$_FILES['upload']` structure, or `[]` if no upload field was
      * present. Normalising this PHP-native (parallel-array-per-field) shape
      * into one row per uploaded file is EvdirUpload's job, not this class's

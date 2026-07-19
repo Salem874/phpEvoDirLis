@@ -52,6 +52,18 @@ const EVDIR_APP_JS = EVDIR_SRC_DIR . '/assets/app.js';
 const EVDIR_OUT_CSS = EVDIR_OUT_DIR . '/app.css';
 const EVDIR_OUT_JS = EVDIR_OUT_DIR . '/app.js';
 
+// The accessible page template (concatenated as a function; see step 5 of the
+// Chunk-8 brief) and its output-escaping audit target.
+const EVDIR_TEMPLATE_FILE = EVDIR_SRC_DIR . '/template/page.php';
+
+// The user-editable configuration block (src/00-header.php). Its `return new
+// EvdirConfig(...)` literal is wrapped, verbatim between its sentinels, into a
+// factory function the single-file build's bootstrap calls.
+const EVDIR_USER_CONFIG_FILE = EVDIR_SRC_DIR . '/00-header.php';
+
+// Minimum PHP the built preview.php guards against at runtime (floor 8.4).
+const EVDIR_PHP_FLOOR_ID = 80400;
+
 /**
  * The CSS layer order, declared once at the top of the assembled stylesheet.
  * 07-icons.css already scopes its rules to @layer components.
@@ -95,6 +107,7 @@ const EVDIR_CLASS_FILES = [
     'Enums.php',
     'Config.php',
     'View.php',
+    'template/page.php',
     'Path.php',
     'Csrf.php',
     'Auth.php',
@@ -587,11 +600,158 @@ function evdir_build_js(): string
     return evdir_enforce_lf(rtrim($js, "\n") . "\n");
 }
 
+// ===========================================================================
+// SINGLE-FILE APP ASSEMBLY (Chunk 8) — template audit, config wrap, asset embed
+// ===========================================================================
+
+/**
+ * Output-escaping audit of the accessible template (docs/plans/02-security.md
+ * §3.7). Tokenises page.php and fails the build if:
+ *   - any `<?=` echo does not begin with `Html::` (the escaping funnel) — the
+ *     only whitelisted raw echoes are `$inlineCss` / `$inlineJs`, which are
+ *     build-trusted asset strings, never request data;
+ *   - a `<?php echo` / `echo` statement is used (must be `<?=` + Html::);
+ *   - any inline HTML carries a `style="` attribute or an `onclick` handler.
+ * Comments are ignored (the tokeniser skips T_COMMENT/T_DOC_COMMENT), so prose
+ * in the docblock that mentions `<?=` / `style="` cannot trip the audit.
+ */
+function evdir_audit_template(string $path): void
+{
+    if (!is_file($path)) {
+        evdir_fail("template not found for audit: {$path}");
+    }
+    $src = file_get_contents($path);
+    if ($src === false) {
+        evdir_fail("could not read template {$path}");
+    }
+
+    $tokens = token_get_all($src);
+    $n = count($tokens);
+    $problems = [];
+
+    for ($i = 0; $i < $n; $i++) {
+        $tok = $tokens[$i];
+
+        if (is_array($tok) && $tok[0] === T_OPEN_TAG_WITH_ECHO) {
+            // Find the first meaningful token after `<?=`.
+            $j = $i + 1;
+            while ($j < $n && is_array($tokens[$j]) && $tokens[$j][0] === T_WHITESPACE) {
+                $j++;
+            }
+            $next = $tokens[$j] ?? null;
+
+            $ok = false;
+            if (is_array($next) && $next[0] === T_VARIABLE
+                && ($next[1] === '$inlineCss' || $next[1] === '$inlineJs')
+            ) {
+                $ok = true;
+            } elseif (is_array($next) && $next[0] === T_STRING && $next[1] === 'Html') {
+                // must be `Html::`
+                $k = $j + 1;
+                while ($k < $n && is_array($tokens[$k]) && $tokens[$k][0] === T_WHITESPACE) {
+                    $k++;
+                }
+                if (isset($tokens[$k]) && is_array($tokens[$k]) && $tokens[$k][0] === T_DOUBLE_COLON) {
+                    $ok = true;
+                }
+            }
+
+            if (!$ok) {
+                $where = is_array($next) ? (string) ($next[1] ?? '') : (string) $next;
+                $line = is_array($next) ? (int) ($next[2] ?? 0) : 0;
+                $problems[] = "raw `<?=` not routed through Html:: (near '{$where}', line {$line})";
+            }
+            continue;
+        }
+
+        if (is_array($tok) && $tok[0] === T_ECHO) {
+            $problems[] = "use of `echo` at line {$tok[2]} — every emit must be `<?= Html::…`";
+            continue;
+        }
+
+        if (is_array($tok) && $tok[0] === T_INLINE_HTML) {
+            if (preg_match('/\sstyle\s*=\s*"/i', $tok[1]) === 1) {
+                $problems[] = "inline style=\"\" attribute in markup near line {$tok[2]}";
+            }
+            if (stripos($tok[1], 'onclick') !== false) {
+                $problems[] = "inline onclick handler in markup near line {$tok[2]}";
+            }
+        }
+    }
+
+    if ($problems !== []) {
+        evdir_fail("template audit failed (src/template/page.php):\n  - " . implode("\n  - ", $problems));
+    }
+}
+
+/**
+ * Wrap the user-editable config block (src/00-header.php) into a factory
+ * function `evdir_user_config(): EvdirConfig` for the single-file build. The
+ * `return new EvdirConfig(...)` literal — and its BEGIN/END USER CONFIG
+ * sentinels — are preserved verbatim so operators can still edit the built
+ * file between the sentinels. `<?php` and any `declare` are stripped.
+ */
+function evdir_build_user_config_fn(): string
+{
+    if (!is_file(EVDIR_USER_CONFIG_FILE)) {
+        evdir_fail('user config not found: ' . EVDIR_USER_CONFIG_FILE);
+    }
+    $raw = file_get_contents(EVDIR_USER_CONFIG_FILE);
+    if ($raw === false) {
+        evdir_fail('could not read ' . EVDIR_USER_CONFIG_FILE);
+    }
+
+    $body = evdir_strip_php_artifacts($raw);
+
+    return "// ----- user configuration (from src/00-header.php) -----\n"
+        . "// Edit the values between the USER CONFIG sentinels below, then re-run\n"
+        . "// `php build.php` (or edit this built copy directly and skip the rebuild).\n"
+        . "function evdir_user_config(): EvdirConfig\n{\n"
+        . $body
+        . "}\n";
+}
+
+/**
+ * The inlined-asset constant block: the assembled CSS and app.js, base64-encoded
+ * so the CSS's `data:` URIs, braces and quotes cannot collide with any PHP
+ * string delimiter (the base64 alphabet [A-Za-z0-9+/=] contains no quote or
+ * backslash, so a single-quoted literal is exact and safe). The bootstrap
+ * base64_decode()s each ONCE per request and hands the strings to EvdirView,
+ * which stamps them into the nonce'd <style>/<script>.
+ */
+function evdir_build_asset_constants(string $css, string $js): string
+{
+    return "// ----- inlined assets (assembled CSS + app.js, base64-embedded) -----\n"
+        . "// Decoded once at bootstrap and inlined into the nonce'd <style>/<script>.\n"
+        . "// base64 keeps the CSS `data:`/braces/quotes from colliding with PHP delimiters.\n"
+        . 'const EVDIR_INLINE_CSS_B64 = ' . "'" . base64_encode($css) . "';\n"
+        . 'const EVDIR_INLINE_JS_B64 = ' . "'" . base64_encode($js) . "';\n";
+}
+
+/**
+ * The runtime bootstrap appended to the very end of build/preview.php: build the
+ * user config, decode the inlined assets, and run the dispatcher.
+ */
+function evdir_build_bootstrap(): string
+{
+    return "// ----- runtime bootstrap — the single entry point -----\n"
+        . "\$__evdirConfig = function_exists('evdir_user_config') ? evdir_user_config() : EvdirConfig::fromDefaults();\n"
+        . "(new EvdirDispatcher(\n"
+        . "    \$__evdirConfig,\n"
+        . "    (string) base64_decode(EVDIR_INLINE_CSS_B64),\n"
+        . "    (string) base64_decode(EVDIR_INLINE_JS_B64),\n"
+        . "))->run();\n";
+}
+
 function evdir_build(): void
 {
     if (!is_dir(EVDIR_SRC_DIR)) {
         evdir_fail('src/ directory not found at ' . EVDIR_SRC_DIR);
     }
+
+    // Output-escaping audit of the template BEFORE anything is assembled, so a
+    // by-construction escaping violation fails the build (security §3.7).
+    evdir_audit_template(EVDIR_TEMPLATE_FILE);
 
     $stamp = evdir_build_stamp();
 
@@ -639,7 +799,28 @@ function evdir_build(): void
         evdir_fail('no class files were found to build — expected at least Enums.php/Config.php/View.php in src/');
     }
 
-    $output = "<?php\n\ndeclare(strict_types=1);\n\n" . $banner . "\n" . $body;
+    // Icon system (issue #16): generate + integrity-check 07-icons.css from
+    // EvdirIconRegistry, then assemble the inlined CSS + app.js. These are the
+    // exact bytes embedded (base64) into the single-file build below.
+    $iconReport = evdir_write_icons_css();
+    $cssOut = evdir_build_css();
+    $jsOut = evdir_build_js();
+
+    // Runtime floor guard (PHP 8.4) + the assembled COMPLETE single-file app:
+    // the concatenated classes (including the template function), the
+    // base64-embedded assets, the wrapped user-config factory, and the bootstrap
+    // that instantiates and runs the dispatcher. build/preview.php is a runnable
+    // entry point servable with `php -S 127.0.0.1:PORT build/preview.php`.
+    $guard = 'if (PHP_VERSION_ID < ' . EVDIR_PHP_FLOOR_ID
+        . ") { die('phpEvoDirLis requires PHP 8.4+'); }\n";
+
+    $output = "<?php\n\ndeclare(strict_types=1);\n\n"
+        . $guard . "\n"
+        . $banner . "\n"
+        . $body . "\n"
+        . evdir_build_asset_constants($cssOut, $jsOut) . "\n"
+        . evdir_build_user_config_fn() . "\n"
+        . evdir_build_bootstrap();
     $output = evdir_enforce_lf($output);
 
     if (!is_dir(EVDIR_OUT_DIR) && !mkdir(EVDIR_OUT_DIR, 0755, true) && !is_dir(EVDIR_OUT_DIR)) {
@@ -660,19 +841,11 @@ function evdir_build(): void
         exit(1);
     }
 
-    // Icon system (issue #16): generate the per-extension, dual-theme file-badge
-    // CSS from EvdirIconRegistry (slugs + colours) and write 07-icons.css. The
-    // generator asserts every slug has both variants and reports the payload.
-    $iconReport = evdir_write_icons_css();
-
-    // CSS + JS design system (Chunk 7b): assemble the inlined-<style>/<script>
-    // inputs and write them to build/ for inspection. These are NOT inlined into
-    // index.php yet — that is the Chunk 9 cutover.
-    $cssOut = evdir_build_css();
+    // Also write the standalone CSS/JS to build/ for inspection (not inlined
+    // here — build/preview.php already carries them base64-embedded).
     if (file_put_contents(EVDIR_OUT_CSS, $cssOut) === false) {
         evdir_fail('could not write ' . EVDIR_OUT_CSS);
     }
-    $jsOut = evdir_build_js();
     if (file_put_contents(EVDIR_OUT_JS, $jsOut) === false) {
         evdir_fail('could not write ' . EVDIR_OUT_JS);
     }
