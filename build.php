@@ -26,6 +26,15 @@ const EVDIR_SRC_DIR = EVDIR_BUILD_ROOT . '/src';
 const EVDIR_OUT_DIR = EVDIR_BUILD_ROOT . '/build';
 const EVDIR_OUT_FILE = EVDIR_OUT_DIR . '/preview.php';
 
+// Icon system (docs/plans/03-design.md §4). The registry (source of truth for
+// the category set) is required so the build can assert every category has a
+// glyph and vice-versa.
+const EVDIR_ICON_DIR = EVDIR_SRC_DIR . '/assets/icons';
+const EVDIR_ICONS_CSS = EVDIR_SRC_DIR . '/assets/css/07-icons.css';
+const EVDIR_ICONS_SENTINEL = '/* BUILD:ICONS */';
+
+require_once EVDIR_SRC_DIR . '/IconRegistry.php';
+
 /**
  * Explicit, dependency-ordered list of src/ class files to concatenate.
  *
@@ -98,6 +107,105 @@ function evdir_fail(string $message): never
 {
     fwrite(STDERR, '[build.php] ERROR: ' . $message . PHP_EOL);
     exit(1);
+}
+
+/**
+ * The category slugs that have an on-disk glyph, derived from the SVG
+ * filenames in SORTED order (determinism: sorted glob, not glob order).
+ *
+ * @return list<string>
+ */
+function evdir_icon_slugs_on_disk(): array
+{
+    $files = glob(EVDIR_ICON_DIR . '/*.svg') ?: [];
+    sort($files);
+
+    return array_map(static fn (string $f): string => basename($f, '.svg'), $files);
+}
+
+/**
+ * Integrity check (design §4.5): every EvdirIconRegistry category MUST have a
+ * matching SVG, and no SVG may exist without a category. Returns a list of
+ * human-readable problems ([] when the two sets agree exactly).
+ *
+ * @return list<string>
+ */
+function evdir_icon_integrity_problems(): array
+{
+    $onDisk = evdir_icon_slugs_on_disk();
+    $registry = EvdirIconRegistry::categories();
+
+    $problems = [];
+    foreach (array_diff($registry, $onDisk) as $missing) {
+        $problems[] = "category '{$missing}' has no src/assets/icons/{$missing}.svg";
+    }
+    foreach (array_diff($onDisk, $registry) as $orphan) {
+        $problems[] = "orphan icon '{$orphan}.svg' maps to no registry category";
+    }
+
+    return $problems;
+}
+
+/**
+ * Encode one monochrome SVG glyph as a base64 data-URI for use as a CSS mask.
+ *
+ * The on-disk source SVGs deliberately omit the `xmlns` declaration so the
+ * files stay free of any `http`/`https` token (a build/smoke-test invariant);
+ * the SVG namespace is required for the data-URI to render as an image mask, so
+ * it is injected here, at encode time, deterministically.
+ */
+function evdir_svg_to_data_uri(string $svg): string
+{
+    if (!str_contains($svg, 'xmlns=')) {
+        $svg = preg_replace('/<svg\b/', '<svg xmlns="http://www.w3.org/2000/svg"', $svg, 1) ?? $svg;
+    }
+
+    return 'data:image/svg+xml;base64,' . base64_encode($svg);
+}
+
+/**
+ * Generate the per-category `--icon-glyph` CSS declarations that build.php
+ * injects at the `/* BUILD:ICONS *​/` sentinel of 07-icons.css. One rule per
+ * category, in sorted-slug order, each carrying the base64 data-URI of its
+ * glyph. Fails the build loudly if the icon/registry sets disagree (§4.5).
+ *
+ * Exposed as a standalone function so tests can assert its output directly
+ * without running a full build.
+ */
+function evdir_build_icons_css(): string
+{
+    $problems = evdir_icon_integrity_problems();
+    if ($problems !== []) {
+        evdir_fail("icon integrity check failed:\n  - " . implode("\n  - ", $problems));
+    }
+
+    $out = '';
+    foreach (evdir_icon_slugs_on_disk() as $slug) {
+        $path = EVDIR_ICON_DIR . '/' . $slug . '.svg';
+        $svg = file_get_contents($path);
+        if ($svg === false) {
+            evdir_fail("could not read icon {$path}");
+        }
+
+        $svg = evdir_enforce_lf(trim($svg));
+        $uri = evdir_svg_to_data_uri($svg);
+        $out .= ".ficon-{$slug}{--icon-glyph:url(\"{$uri}\")}\n";
+    }
+
+    return $out;
+}
+
+/**
+ * Total bytes of the raw base64 icon payload (the sum of the encoded blob
+ * lengths, excluding CSS scaffolding). Used for the byte-budget report.
+ */
+function evdir_icon_payload_bytes(string $iconCss): int
+{
+    if (preg_match_all('/;base64,([^"]+)/', $iconCss, $m) === false) {
+        return 0;
+    }
+
+    return array_sum(array_map('strlen', $m[1]));
 }
 
 function evdir_build(): void
@@ -173,14 +281,36 @@ function evdir_build(): void
         exit(1);
     }
 
+    // Icon system: assert integrity (every category ⇔ one SVG) and generate the
+    // base64 glyph CSS. The actual inlining into the page happens at cutover
+    // (Chunk 9); here we exercise the generator + integrity check and report the
+    // payload budget. The sentinel must exist so the cutover build can inject.
+    $iconCss = evdir_build_icons_css();
+    $iconCount = substr_count($iconCss, 'data:image/svg+xml;base64,');
+    $iconPayload = evdir_icon_payload_bytes($iconCss);
+
+    $cssPartial = file_get_contents(EVDIR_ICONS_CSS);
+    if ($cssPartial === false || !str_contains($cssPartial, EVDIR_ICONS_SENTINEL)) {
+        evdir_fail('src/assets/css/07-icons.css is missing the ' . EVDIR_ICONS_SENTINEL . ' injection sentinel');
+    }
+
     fwrite(STDOUT, sprintf(
-        "[build.php] OK — wrote %s (%d bytes)\n  included: %s\n  skipped:  %s\n  source commit: %s\n",
+        "[build.php] OK — wrote %s (%d bytes)\n  included: %s\n  skipped:  %s\n  source commit: %s\n  icons: %d categories, base64 payload %.2f KB\n",
         EVDIR_OUT_FILE,
         strlen($output),
         $included === [] ? '(none)' : implode(', ', $included),
         $skipped === [] ? '(none)' : implode(', ', $skipped),
         $stamp,
+        $iconCount,
+        $iconPayload / 1024,
     ));
 }
 
-evdir_build();
+// Only auto-build when invoked directly (`php build.php`); stay side-effect-free
+// when a test requires this file for its exposed functions.
+if (PHP_SAPI === 'cli'
+    && isset($_SERVER['argv'][0])
+    && realpath($_SERVER['argv'][0]) === __FILE__
+) {
+    evdir_build();
+}
