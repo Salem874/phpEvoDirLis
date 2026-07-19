@@ -55,10 +55,17 @@ php build.php && php -l index.php && php tests/run.php && bash tests/smoke.sh
 | Date | Chunk / Issue | State | Notes |
 |------|---------------|-------|-------|
 | 2026-07-19 | Planning | ✅ | Fork detached; branch + labels + issues #1–#13 created; 3 Fable 5 plans saved to `docs/plans/`. |
+| 2026-07-19 | Chunk 0+1 (#2 ✅, #3) | ✅ | Scaffold, deterministic `build.php`→`build/preview.php`, `tests/run.php` harness; Enums, EvdirConfig, Html helpers. 21 tests. Commit `34b0329`. #3 stays open until EvdirView completes View.php. |
+| 2026-07-19 | Chunk 2 (#4 ✅) | ✅ | EvdirPath realpath jail; adversarial probe confirms containment. 45 tests. Commit `407aae0`. |
+| 2026-07-19 | Chunk 3 (#5 ✅) | ✅ | EvdirAuth (password_verify, regenerate, hardened cookies, session throttle, requireAuth/IP predicates) + EvdirCsrf (hash_equals). Per-IP file throttle deferred → #14. 61 tests. Commit pending. |
+
+## Test/build status
+
+`php tests/run.php` → 61 green. `php build.php` includes Enums, Config, View, Path, Csrf, Auth.
 
 ## Next up
 
-Chunk 0 (#2) — repo scaffolding + deterministic build skeleton + `tests/run.php` harness.
+Chunk 4 (#6) — EvdirRequest boundary (single superglobal reader; kills the PHP_SELF sink).
 
 ## Feature-expansion loop (after core lands)
 
