@@ -60,16 +60,31 @@ php build.php && php -l index.php && php tests/run.php && bash tests/smoke.sh
 | 2026-07-19 | Chunk 3 (#5 ✅) | ✅ | EvdirAuth (password_verify, regenerate, hardened cookies, session throttle, requireAuth/IP predicates) + EvdirCsrf (hash_equals). Per-IP file throttle deferred → #14. 61 tests. Commit pending. |
 | 2026-07-19 | Chunk 4 (#6 ✅) | ✅ | EvdirRequest single superglobal reader; selfUrl never reads PHP_SELF. 72 tests. Commit `e47eb66`. |
 | 2026-07-19 | Chunk 5 (#7 ✅) | ✅ | EvdirListing (DTO) + EvdirFileOps (jailed delete/create). Adversarial delete probe: root protected, all escapes refused. 99 tests. Commit pending. |
-| 2026-07-19 | Chunk 6 (#8 ✅) | ✅ | EvdirUpload (ordered validation, ext+MIME+denylist, double-ext/null-byte defence) + EvdirArchive (staged zip-slip-safe, bomb caps) + upload .htaccess asset. Independent RCE probe: all payload disguises blocked, zip-slip escapes nothing. 134 tests. Commit pending. |
+| 2026-07-19 | Chunk 6 (#8 ✅) | ✅ | EvdirUpload (ordered validation, ext+MIME+denylist, double-ext/null-byte defence) + EvdirArchive (staged zip-slip-safe, bomb caps) + upload .htaccess asset. Independent RCE probe: all payload disguises blocked, zip-slip escapes nothing. 134 tests. Commit `1692f42`. |
+| 2026-07-19 | Chunk 7a (#9) | ✅ | EvdirIconRegistry (357 ext → 30 category glyphs + a11y labels) + 30 base64 SVG masks (10.25 KB) + EvdirThumbnail (bomb-guarded). 159 tests. Commit `4f3140e`. **Being revised — user wants per-extension distinct icons; see Next up.** |
+| 2026-07-19 | Repo hygiene | ✅ | Detached fork; `.claude/` MEMORY/CONTEXT/HANDOFF added; release GitHub Action (`.github/workflows/release.yml`) packaging index.php+README into a ZIP on merge to main. |
 
 ## Test/build status
 
-`php tests/run.php` → 134 green. Build includes Enums, Config, View, Path, Csrf, Auth, Request, Listing, FileOps, Upload, Archive. Remaining src: IconRegistry, Thumbnail, Dispatcher + template/assets.
+`php tests/run.php` → 159 green. Build includes Enums, Config, View, Path, Csrf, Auth, IconRegistry, Request, Listing, FileOps, Upload, Archive, Thumbnail. Remaining src: Dispatcher + View render + template + CSS/JS assets.
 
 ## Next up
 
-Chunk 7 (#9) — thumbnails, SVG icon system (30 category glyphs, base64), modern CSS + vanilla JS.
+- **Icon expansion (#15):** rework 7a from 30 shared glyphs to as-many-distinct-per-extension base64 SVGs as possible, driven by a comprehensive extension/mimetype list (user request). Approach pending confirmation.
+- **Chunk 7b (#9):** modern responsive CSS design system + vanilla JS + markup-contract doc (`docs/plans/04-markup-contract.md`).
+- **Chunk 8 (#10):** accessible template + dispatcher (CSP nonce, PRG).
+- **Chunk 9 (#11):** build cutover — overwrite root `index.php`.
+- **Chunk 10 (#12):** smoke suite + CI wrapper + README rewrite.
+
+## Automation
+
+- `.github/workflows/release.yml` — on merge to `main` touching `index.php`/`README.md` (or manual dispatch), packages a `phpEvoDirLis-vX.zip` (index.php + README + SHA-256) and publishes a GitHub Release. Tag = `v${BASE_VERSION}.${run_number}`.
+- CI test workflow to be added in Chunk 10.
 
 ## Feature-expansion loop (after core lands)
 
 Once the modernisation is verified, run `dev-team-featurefind` to produce a scored feature-gap ledger, then drive expansion with `dev-team-autopilot` in a loop. Every gap / change / new feature gets its own GitHub issue (sync via `dev-team-sync-issues`).
+
+## Maintaining `.claude/`
+
+Keep these three current: **MEMORY.md** (durable decisions), **CONTEXT.md** (orientation/architecture), **HANDOFF.md** (live per-chunk status). Update HANDOFF after every chunk; add to MEMORY when a lasting decision is made.
