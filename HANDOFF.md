@@ -60,14 +60,15 @@ php build.php && php -l index.php && php tests/run.php && bash tests/smoke.sh
 | 2026-07-19 | Chunk 3 (#5 ✅) | ✅ | EvdirAuth (password_verify, regenerate, hardened cookies, session throttle, requireAuth/IP predicates) + EvdirCsrf (hash_equals). Per-IP file throttle deferred → #14. 61 tests. Commit pending. |
 | 2026-07-19 | Chunk 4 (#6 ✅) | ✅ | EvdirRequest single superglobal reader; selfUrl never reads PHP_SELF. 72 tests. Commit `e47eb66`. |
 | 2026-07-19 | Chunk 5 (#7 ✅) | ✅ | EvdirListing (DTO) + EvdirFileOps (jailed delete/create). Adversarial delete probe: root protected, all escapes refused. 99 tests. Commit pending. |
+| 2026-07-19 | Chunk 6 (#8 ✅) | ✅ | EvdirUpload (ordered validation, ext+MIME+denylist, double-ext/null-byte defence) + EvdirArchive (staged zip-slip-safe, bomb caps) + upload .htaccess asset. Independent RCE probe: all payload disguises blocked, zip-slip escapes nothing. 134 tests. Commit pending. |
 
 ## Test/build status
 
-`php tests/run.php` → 99 green. `php build.php` includes Enums, Config, View, Path, Csrf, Auth, Request, Listing, FileOps.
+`php tests/run.php` → 134 green. Build includes Enums, Config, View, Path, Csrf, Auth, Request, Listing, FileOps, Upload, Archive. Remaining src: IconRegistry, Thumbnail, Dispatcher + template/assets.
 
 ## Next up
 
-Chunk 6 (#8) — hardened upload pipeline + zip-slip-safe extraction.
+Chunk 7 (#9) — thumbnails, SVG icon system (30 category glyphs, base64), modern CSS + vanilla JS.
 
 ## Feature-expansion loop (after core lands)
 
