@@ -1,0 +1,72 @@
+/* ==========================================================================
+ * 08-dialog.css — native <dialog> + ::backdrop (design §3.3)
+ *
+ * One shared confirm dialog (delete) and one new-folder dialog. showModal()
+ * gives a focus trap + inert background for free; JS handles focus return.
+ * All motion is reduced-motion-gated by the reset.
+ * ======================================================================== */
+
+@layer components {
+  .dialog {
+    max-inline-size: min(28rem, calc(100vw - 2 * var(--ev-gutter)));
+    inline-size: 100%;
+    padding: var(--ev-space-5);
+    color: var(--ev-text);
+    background-color: var(--ev-surface);
+    border: 1px solid var(--ev-border-strong);
+    border-radius: var(--ev-radius-3);
+    box-shadow: var(--ev-shadow-2);
+  }
+
+  /* Native dialogs default to display:none when closed; the [open] state shows
+     them. Keep an explicit rule so closed dialogs never render. */
+  .dialog:not([open]) {
+    display: none;
+  }
+
+  .dialog::backdrop {
+    background-color: color-mix(in srgb, #000000 55%, transparent);
+  }
+
+  .dialog__title {
+    margin-block-end: var(--ev-space-3);
+  }
+  .dialog__body {
+    margin-block-end: var(--ev-space-5);
+    color: var(--ev-text);
+  }
+  /* The target name injected by JS as textContent — highlighted, wraps safely. */
+  .dialog__target {
+    font-weight: 700;
+    overflow-wrap: anywhere;
+  }
+  .dialog__field {
+    display: flex;
+    flex-direction: column;
+    gap: var(--ev-space-1);
+    margin-block-end: var(--ev-space-5);
+  }
+
+  /* Action row: Cancel + the confirming action, end-aligned; wraps on narrow. */
+  .dialog__actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: var(--ev-space-2);
+  }
+
+  /* Subtle open animation (skipped entirely under reduced-motion via reset). */
+  .dialog[open] {
+    animation: ev-dialog-in var(--ev-dur-base) var(--ev-ease-standard);
+  }
+  @keyframes ev-dialog-in {
+    from {
+      opacity: 0;
+      transform: translateY(0.5rem);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+}

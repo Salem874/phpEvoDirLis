@@ -1,0 +1,68 @@
+name: Release
+
+# Package the shipped single-file script (index.php) with the README into a
+# downloadable ZIP and publish it as a GitHub Release. Fires when a change to
+# either file lands on main (i.e. when a PR is merged, or on a direct push),
+# and can also be run manually.
+on:
+  push:
+    branches: [main]
+    paths:
+      - index.php
+      - README.md
+  workflow_dispatch:
+
+# Least-privilege: only the permission needed to create a release + tag.
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+env:
+  # Bump this when cutting a new major/minor line; the patch is the run number
+  # so every merge produces a unique, monotonic tag.
+  BASE_VERSION: "6.0"
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+
+      - name: Validate the shipped file
+        run: php -l index.php
+
+      - name: Compute version
+        id: ver
+        run: |
+          TAG="v${BASE_VERSION}.${GITHUB_RUN_NUMBER}"
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+          echo "Releasing ${TAG}"
+
+      - name: Package ZIP
+        id: pkg
+        run: |
+          set -euo pipefail
+          NAME="phpEvoDirLis-${{ steps.ver.outputs.tag }}"
+          STAGE="dist/phpEvoDirLis"
+          mkdir -p "$STAGE"
+          cp index.php README.md "$STAGE"/
+          ( cd dist && zip -r -X "../${NAME}.zip" phpEvoDirLis )
+          echo "zip=${NAME}.zip" >> "$GITHUB_OUTPUT"
+          sha256sum "${NAME}.zip" | tee "${NAME}.zip.sha256"
+          echo "sha=${NAME}.zip.sha256" >> "$GITHUB_OUTPUT"
+
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh release create "${{ steps.ver.outputs.tag }}" \
+            "${{ steps.pkg.outputs.zip }}" \
+            "${{ steps.pkg.outputs.sha }}" \
+            --title "${{ steps.ver.outputs.tag }}" \
+            --generate-notes \
+            --notes "Drop-in single-file build of phpEvoDirLis. Download the ZIP, extract, and upload \`index.php\` into the web-accessible directory you want to list. A SHA-256 checksum is attached."

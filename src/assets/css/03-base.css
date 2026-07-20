@@ -1,0 +1,116 @@
+/* ==========================================================================
+ * 03-base.css — element defaults, typography, links, focus, skip link
+ * (design §2.4, §3.1, §3.5)
+ * ======================================================================== */
+
+@layer base {
+  html {
+    font-family: var(--ev-font-sans);
+    font-size: 100%; /* respect the user's browser base size (zoom-safe) */
+    line-height: var(--ev-leading-body);
+    color: var(--ev-text);
+    background-color: var(--ev-bg);
+    /* Reserve the scrollbar so appearing/disappearing scrollbars don't shift
+       the layout (design §2.4). */
+    scrollbar-gutter: stable;
+  }
+
+  body {
+    color: var(--ev-text);
+    background-color: var(--ev-bg);
+    font-size: var(--ev-text-base);
+  }
+
+  /* ---- Headings ---- */
+  h1 {
+    font-size: var(--ev-text-xl);
+    line-height: var(--ev-leading-tight);
+    font-weight: 650;
+  }
+  h2 {
+    font-size: var(--ev-text-lg);
+    line-height: var(--ev-leading-tight);
+    font-weight: 600;
+  }
+
+  /* ---- Links: never colour-only — a persistent underline distinguishes them
+     from body text (design §2.2). ---- */
+  a {
+    color: var(--ev-accent);
+    text-underline-offset: 0.15em;
+    text-decoration-thickness: from-font;
+  }
+  a:hover {
+    color: var(--ev-accent-hover);
+  }
+
+  code,
+  kbd,
+  samp,
+  pre {
+    font-family: var(--ev-font-mono);
+    font-size: 0.9em;
+  }
+
+  /* ---- Focus visibility (design §3.5) ----
+     Replace the default outline only where we provide a themed ring; keep it
+     off for mouse users (:focus without :focus-visible). Guarded by
+     @supports so engines without :focus-visible fall back to :focus. */
+  :focus-visible {
+    outline: 2px solid var(--ev-focus-ring);
+    outline-offset: 2px;
+    border-radius: var(--ev-radius-1);
+  }
+  @supports selector(:focus-visible) {
+    :focus:not(:focus-visible) {
+      outline: none;
+    }
+  }
+  @supports not selector(:focus-visible) {
+    :focus {
+      outline: 2px solid var(--ev-focus-ring);
+      outline-offset: 2px;
+    }
+  }
+
+  /* ---- Skip link (design §3.1): first focusable element, off-screen until
+     focused, then a solid chip with a focus ring. ---- */
+  .skip-link {
+    position: absolute;
+    inset-block-start: var(--ev-space-2);
+    inset-inline-start: var(--ev-space-2);
+    z-index: 100;
+    padding: var(--ev-space-2) var(--ev-space-3);
+    background-color: var(--ev-surface);
+    color: var(--ev-text);
+    border: 1px solid var(--ev-border-strong);
+    border-radius: var(--ev-radius-1);
+    box-shadow: var(--ev-shadow-2);
+    text-decoration: none;
+    transform: translateY(-150%);
+    transition: transform var(--ev-dur-fast) var(--ev-ease-standard);
+  }
+  .skip-link:focus-visible,
+  .skip-link:focus {
+    transform: translateY(0);
+  }
+
+  /* ---- Accessible visually-hidden helper (used by <caption> and live
+     regions). Not display:none — it must stay in the accessibility tree. ---- */
+  .visually-hidden {
+    position: absolute !important;
+    inline-size: 1px !important;
+    block-size: 1px !important;
+    padding: 0 !important;
+    margin: -1px !important;
+    overflow: hidden !important;
+    clip-path: inset(50%) !important;
+    white-space: nowrap !important;
+    border: 0 !important;
+  }
+
+  /* Native hidden attribute must always collapse the element. */
+  [hidden] {
+    display: none !important;
+  }
+}

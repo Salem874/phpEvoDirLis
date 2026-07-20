@@ -1,0 +1,92 @@
+/* ==========================================================================
+ * 01-reset.css — modern, minimal reset (design §6.1)
+ *
+ * Hand-written partial. Lives in @layer reset (lowest precedence) so every
+ * later layer (tokens, base, components, utilities) wins over it without
+ * specificity battles. NO external @import / url() to any host; system fonts
+ * only. Zero inline style reliance (CSP: style-src 'nonce-…', no unsafe-inline).
+ * ======================================================================== */
+
+@layer reset {
+  /* Predictable box model everywhere, including pseudo-elements. */
+  *,
+  *::before,
+  *::after {
+    box-sizing: border-box;
+  }
+
+  /* Strip UA margins; spacing is owned by the design system, not the UA. */
+  * {
+    margin: 0;
+  }
+
+  /* Let the root establish the type/line rhythm; disable iOS text inflation. */
+  html {
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+  }
+
+  body {
+    min-block-size: 100vh;
+    min-block-size: 100dvh;
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* Replaced elements behave as blocks and never overflow their container. */
+  img,
+  picture,
+  video,
+  canvas,
+  svg {
+    display: block;
+    max-inline-size: 100%;
+    block-size: auto;
+  }
+
+  /* Form controls inherit typography instead of resetting to UA defaults. */
+  input,
+  button,
+  textarea,
+  select {
+    font: inherit;
+    color: inherit;
+    letter-spacing: inherit;
+  }
+
+  /* Long words / URLs / filenames must never force horizontal overflow. */
+  p,
+  h1,
+  h2,
+  h3,
+  h4,
+  li,
+  a {
+    overflow-wrap: break-word;
+  }
+
+  /* Lists used as semantic containers (nav, toolbar) drop their list styling. */
+  ul[role="list"],
+  ol[role="list"] {
+    list-style: none;
+    padding: 0;
+  }
+
+  /* A sensible baseline focus indicator; the themed ring lives in 03-base. */
+  :focus-visible {
+    outline: 2px solid;
+    outline-offset: 2px;
+  }
+
+  /* Honour a user's reduced-motion request across the whole document. */
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}

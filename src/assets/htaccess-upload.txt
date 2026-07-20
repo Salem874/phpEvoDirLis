@@ -1,0 +1,49 @@
+# =============================================================================
+# phpEvoDirLis — upload/jail directory hardening (V16)
+#
+# SHIPPED ASSET, not auto-installed by this chunk. The cutover build /
+# dispatcher (a later chunk) is responsible for writing this file — verbatim —
+# as `.htaccess` INTO the served upload/jail directory. It is intentionally
+# NOT written to the repository root.
+#
+# Purpose: even with a perfect upload allowlist, any file that IS served from
+# the jail (an uploaded .html, an SVG opened directly, or — should the allowlist
+# ever be bypassed — a .php) must never execute in the site's origin. This
+# disables server-side execution and forces browsers not to sniff content type.
+#
+# APACHE 2.4 ONLY. On nginx `.htaccess` does nothing: the operator MUST add the
+# equivalent `location` block (see docs/plans/02-security.md §3.5 / README).
+# Without it, on nginx, an allowlist gap or misconfiguration is RCE.
+# =============================================================================
+
+# --- Disable the PHP engine for anything served from this directory ---
+<IfModule mod_php.c>
+    php_admin_flag engine off
+</IfModule>
+<IfModule mod_php7.c>
+    php_admin_flag engine off
+</IfModule>
+<IfModule mod_php8.c>
+    php_admin_flag engine off
+</IfModule>
+# Legacy directive (harmless where the modules above are absent).
+php_flag engine off
+
+# --- Strip interpreter handlers/types so nothing is dispatched to an engine ---
+RemoveHandler .php .php2 .php3 .php4 .php5 .php6 .php7 .php8 .phtml .pht .phar .phps .cgi .pl .py .rb .sh .asp .aspx .jsp
+RemoveType .php .php2 .php3 .php4 .php5 .php6 .php7 .php8 .phtml .pht .phar .phps
+
+# --- Response headers: never sniff, never frame, force download ---
+<IfModule mod_headers.c>
+    Header set X-Content-Type-Options "nosniff"
+    Header set Content-Disposition "attachment"
+    Header set X-Frame-Options "DENY"
+</IfModule>
+
+# --- Hard deny direct requests for any server-executable extension ---
+<FilesMatch "\.(?i:php|php2|php3|php4|php5|php6|php7|php8|phtml|pht|phar|phps|shtml|cgi|pl|pm|py|rb|sh|bash|asp|aspx|jsp|jspx|exe|dll|so|com|bat|cmd|hta|vbs|htaccess|htpasswd)$">
+    Require all denied
+</FilesMatch>
+
+# --- Belt and braces: no handler for this dir at all ---
+SetHandler none

@@ -1,0 +1,157 @@
+/* ==========================================================================
+ * 09-states.css — empty states, flash/alert, upload dropzone + progress, badges
+ * (design §1.4, §3.6, §5)
+ *
+ * CSP note: the upload progress width is driven by the --ev-progress custom
+ * property that app.js sets via element.style.setProperty (allowed under the
+ * nonce CSP). There are ZERO inline style="" attributes — the native <progress>
+ * carries its value in the value attribute, and the fallback bar's fill reads
+ * --ev-progress. Nothing here relies on an inline style attribute.
+ * ======================================================================== */
+
+@layer components {
+  /* ---- Flash (role=status, polite) + alert (role=alert, assertive) —
+     design §3.6. Coloured left border + tinted surface; never colour-only
+     (an icon/word carries the meaning too). ---- */
+  .flash,
+  .alert {
+    padding: var(--ev-space-3) var(--ev-space-4);
+    border: 1px solid var(--ev-border);
+    border-inline-start-width: 4px;
+    border-radius: var(--ev-radius-1);
+    background-color: var(--ev-surface);
+    color: var(--ev-text);
+  }
+  .flash:empty,
+  .alert:empty {
+    display: none; /* no chrome for an empty live region */
+  }
+  .flash--success {
+    border-inline-start-color: var(--ev-success);
+    background-color: color-mix(in srgb, var(--ev-success) 12%, var(--ev-bg));
+  }
+  .flash--info {
+    border-inline-start-color: var(--ev-accent);
+    background-color: color-mix(in srgb, var(--ev-accent) 10%, var(--ev-bg));
+  }
+  .alert,
+  .flash--error {
+    border-inline-start-color: var(--ev-danger);
+    background-color: color-mix(in srgb, var(--ev-danger) 10%, var(--ev-bg));
+  }
+
+  /* ---- Empty states (design §1.4): centred, calm, actionable. ---- */
+  .empty-state {
+    display: grid;
+    justify-items: center;
+    gap: var(--ev-space-3);
+    padding: var(--ev-space-8) var(--ev-space-4);
+    text-align: center;
+    color: var(--ev-text-muted);
+    max-inline-size: 32rem;
+  }
+  .empty-state__glyph {
+    inline-size: 3rem;
+    block-size: 3rem;
+    opacity: 0.7;
+  }
+  .empty-state__title {
+    color: var(--ev-text);
+  }
+
+  /* ---- Upload dropzone (design §5): also the styled <label for> so it is
+     fully keyboard/AT operable with JS off; DnD is pure enhancement. ---- */
+  .dropzone {
+    display: grid;
+    justify-items: center;
+    gap: var(--ev-space-2);
+    padding: var(--ev-space-5);
+    text-align: center;
+    color: var(--ev-text-muted);
+    background-color: var(--ev-surface);
+    border: 2px dashed var(--ev-border-strong);
+    border-radius: var(--ev-radius-2);
+    cursor: pointer;
+    transition: border-color var(--ev-dur-fast) var(--ev-ease-standard),
+      background-color var(--ev-dur-fast) var(--ev-ease-standard);
+  }
+  .dropzone:hover,
+  .dropzone:focus-within {
+    border-color: var(--ev-accent);
+    color: var(--ev-text);
+  }
+  /* Active drag state toggled by app.js as a class (never an inline style). */
+  .dropzone.is-dragover {
+    border-color: var(--ev-accent);
+    background-color: color-mix(in srgb, var(--ev-accent) 12%, var(--ev-surface));
+  }
+  /* The real file input is visually hidden but stays keyboard-reachable. */
+  .dropzone__input {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .dropzone__preview {
+    font-size: var(--ev-text-sm);
+    color: var(--ev-text-muted);
+  }
+
+  /* ---- Upload progress (design §3.6) ---- */
+  .upload__progress-wrap {
+    display: grid;
+    gap: var(--ev-space-1);
+    margin-block-start: var(--ev-space-3);
+  }
+  /* Native <progress>, themed via accent-color; JS updates its value attr. */
+  .upload__progress {
+    inline-size: 100%;
+    block-size: 0.5rem;
+    accent-color: var(--ev-accent);
+    border: 0;
+    border-radius: var(--ev-radius-pill);
+    background-color: var(--ev-surface-2);
+  }
+  .upload__progress::-webkit-progress-bar {
+    background-color: var(--ev-surface-2);
+    border-radius: var(--ev-radius-pill);
+  }
+  .upload__progress::-webkit-progress-value {
+    background-color: var(--ev-accent);
+    border-radius: var(--ev-radius-pill);
+  }
+  .upload__progress::-moz-progress-bar {
+    background-color: var(--ev-accent);
+    border-radius: var(--ev-radius-pill);
+  }
+  /* Fallback determinate bar for engines that won't style <progress>. Its fill
+     width comes from the JS-set --ev-progress custom property (0..100), NOT an
+     inline style attribute (design §5, CSP §6.3). */
+  .upload__bar {
+    block-size: 0.5rem;
+    background-color: var(--ev-surface-2);
+    border-radius: var(--ev-radius-pill);
+    overflow: hidden;
+  }
+  .upload__bar-fill {
+    block-size: 100%;
+    inline-size: calc(var(--ev-progress, 0) * 1%);
+    background-color: var(--ev-accent);
+    border-radius: var(--ev-radius-pill);
+    transition: inline-size var(--ev-dur-base) var(--ev-ease-standard);
+  }
+
+  /* ---- Badges (counts, type hints) ---- */
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--ev-space-1);
+    padding: 0.1rem var(--ev-space-2);
+    font-size: var(--ev-text-xs);
+    font-weight: 600;
+    color: var(--ev-text-muted);
+    background-color: var(--ev-surface-2);
+    border-radius: var(--ev-radius-pill);
+  }
+}

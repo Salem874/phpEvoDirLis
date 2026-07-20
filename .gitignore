@@ -1,0 +1,7 @@
+# Scratch build output — not committed. The real cutover (Chunk 9) writes
+# repo-root index.php directly; build/ is only a preview target used while
+# the src/ tree is under construction.
+/build/
+
+# Generated icon stylesheet (produced deterministically by build.php from IconRegistry)
+src/assets/css/07-icons.css

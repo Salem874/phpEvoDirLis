@@ -1,0 +1,213 @@
+/* ==========================================================================
+ * 02-tokens.css — design tokens (design §2.1, §2.2, §2.3)
+ *
+ * All custom properties are namespaced --ev-* (design §6.2) so they cannot
+ * collide with a page this listing is ever embedded alongside. The generated
+ * 07-icons.css only reads --ev-fi-l / --ev-fi-d; everything else the UI needs
+ * (--ev-accent, --ev-text-muted, spacing, type, radii, shadows, motion) is
+ * declared here.
+ *
+ * THEME MODEL (design §2.3):
+ *  - color-scheme: light dark  + light-dark(<light>, <dark>) per semantic token
+ *    => prefers-color-scheme drives the palette automatically, ONE declaration
+ *    per token, no @media duplication.
+ *  - The explicit toggle sets [data-theme] on :root and flips color-scheme, so
+ *    light-dark() resolves to the CHOSEN theme (toggle beats OS).
+ *  - A @supports-not fallback re-declares every token for engines without
+ *    light-dark(), under @media (prefers-color-scheme: dark) AND under the
+ *    [data-theme] overrides (single source -> two emitted forms).
+ *
+ * Contrast (WCAG AA, recomputed — design §2.2): text 16.9:1 L / 14.77:1 D;
+ * muted 5.93:1 / 7.12:1; accent-link 6.34:1 / 6.78:1; danger 5.62:1 / ~5.9:1;
+ * white-on-accent-button (rest) 6.34:1 / 4.89:1, (hover) 8.39:1 / 5.73:1;
+ * white-on-danger-button (rest) 5.62:1 / 6.16:1, (hover) 7.35:1 / 5.46:1;
+ * border-strong (non-text 1.4.11, vs worst-case --ev-surface) 3.25:1 L /
+ * 3.28:1 D (both clear the 3:1 floor; vs --ev-bg 3.49:1 L / 3.69:1 D).
+ * ======================================================================== */
+
+@layer tokens {
+  :root {
+    color-scheme: light dark;
+
+    /* ---- Semantic colour (light value, dark value) ---- */
+    --ev-bg: light-dark(#ffffff, #14171a);
+    --ev-surface: light-dark(#f6f7f9, #1e2227);
+    --ev-surface-2: light-dark(#eceef2, #262b31);
+    --ev-border: light-dark(#d6dae0, #2c3238);
+    --ev-border-strong: light-dark(#838a93, #6a727c);
+    --ev-text: light-dark(#1a1d21, #e6e9ec);
+    --ev-text-muted: light-dark(#5b6570, #9aa4b0);
+    --ev-accent: light-dark(#0f5bc4, #5aa0ff);
+    --ev-accent-hover: light-dark(#0c4aa0, #7cb2ff);
+    --ev-accent-btn-bg: light-dark(#0f5bc4, #1c6fd6);
+    --ev-accent-btn-hover: light-dark(#0c4aa0, #1a63c8);
+    --ev-on-accent: #ffffff;
+    --ev-danger: light-dark(#c62828, #ff6b6b);
+    --ev-danger-btn-bg: light-dark(#c62828, #b03535);
+    --ev-danger-hover: light-dark(#a71f1f, #ff8585);
+    --ev-danger-btn-hover: light-dark(#a71f1f, #c62f2f);
+    --ev-on-danger: #ffffff;
+    --ev-success: light-dark(#1a7a3f, #4ade80);
+    --ev-focus-ring: light-dark(#0f5bc4, #7cb2ff);
+    --ev-shadow-color: light-dark(#1a1d21, #000000);
+
+    /* ---- Spacing scale (4px base, geometric-ish; design §2.1) ---- */
+    --ev-space-0: 0;
+    --ev-space-1: 0.25rem;
+    --ev-space-2: 0.5rem;
+    --ev-space-3: 0.75rem;
+    --ev-space-4: 1rem;
+    --ev-space-5: 1.5rem;
+    --ev-space-6: 2rem;
+    --ev-space-8: 3rem;
+    --ev-space-12: 4.5rem;
+
+    /* ---- Typography (fluid via clamp(); everything rem so zoom works) ---- */
+    --ev-font-sans: system-ui, -apple-system, "Segoe UI", Roboto,
+      "Helvetica Neue", Arial, sans-serif;
+    --ev-font-mono: ui-monospace, "SFMono-Regular", "Cascadia Code", Consolas,
+      monospace;
+    --ev-text-xs: 0.75rem;   /* 12px — meta only, never body */
+    --ev-text-sm: 0.875rem;  /* 14px */
+    --ev-text-base: clamp(0.9375rem, 0.9rem + 0.2vw, 1rem); /* 15 -> 16px */
+    --ev-text-lg: clamp(1.05rem, 1rem + 0.3vw, 1.2rem);
+    --ev-text-xl: clamp(1.3rem, 1.15rem + 0.8vw, 1.75rem);  /* h1 */
+    --ev-leading-body: 1.5;
+    --ev-leading-tight: 1.25;
+
+    /* ---- Radii ---- */
+    --ev-radius-1: 4px;
+    --ev-radius-2: 8px;
+    --ev-radius-3: 12px;
+    --ev-radius-pill: 999px;
+
+    /* ---- Shadows (theme-aware alpha via color-mix) ---- */
+    --ev-shadow-1: 0 1px 2px
+      color-mix(in srgb, var(--ev-shadow-color) 12%, transparent);
+    --ev-shadow-2: 0 4px 12px
+      color-mix(in srgb, var(--ev-shadow-color) 18%, transparent);
+    --ev-shadow-focus: 0 0 0 3px
+      color-mix(in srgb, var(--ev-focus-ring) 45%, transparent);
+
+    /* ---- Motion (all transitions are gated by reduced-motion in reset) ---- */
+    --ev-dur-fast: 120ms;
+    --ev-dur-base: 200ms;
+    --ev-ease-standard: cubic-bezier(0.2, 0, 0, 1);
+
+    /* ---- Layout ---- */
+    --ev-container-max: 78rem;
+    --ev-gutter: clamp(var(--ev-space-3), 3vw, var(--ev-space-6));
+    --ev-row-min-target: 2.75rem; /* 44px row hit height; >= 24px min target */
+
+    /* Native form controls (checkbox / radio / progress) pick up the accent. */
+    accent-color: var(--ev-accent);
+  }
+
+  /* Explicit toggle beats the OS preference: flipping color-scheme forces
+     every light-dark() token to resolve to the chosen theme (design §2.3). */
+  :root[data-theme="light"] {
+    color-scheme: light;
+  }
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+  }
+
+  /* ---- Fallback for engines without light-dark() (Safari <17.5 / FF <120).
+     Single source -> two emitted forms: the OS media query AND the explicit
+     [data-theme] overrides both re-declare the dark palette so the toggle
+     still wins there too. Modern engines ignore this whole block. ---- */
+  @supports not (color: light-dark(#000, #fff)) {
+    :root {
+      --ev-bg: #ffffff;
+      --ev-surface: #f6f7f9;
+      --ev-surface-2: #eceef2;
+      --ev-border: #d6dae0;
+      --ev-border-strong: #838a93;
+      --ev-text: #1a1d21;
+      --ev-text-muted: #5b6570;
+      --ev-accent: #0f5bc4;
+      --ev-accent-hover: #0c4aa0;
+      --ev-accent-btn-bg: #0f5bc4;
+      --ev-accent-btn-hover: #0c4aa0;
+      --ev-danger: #c62828;
+      --ev-danger-btn-bg: #c62828;
+      --ev-danger-hover: #a71f1f;
+      --ev-danger-btn-hover: #a71f1f;
+      --ev-success: #1a7a3f;
+      --ev-focus-ring: #0f5bc4;
+      --ev-shadow-color: #1a1d21;
+    }
+
+    :root[data-theme="dark"],
+    :root:not([data-theme="light"]) {
+      /* explicit dark, or auto-dark via the media query below */
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root:not([data-theme="light"]) {
+        --ev-bg: #14171a;
+        --ev-surface: #1e2227;
+        --ev-surface-2: #262b31;
+        --ev-border: #2c3238;
+        --ev-border-strong: #6a727c;
+        --ev-text: #e6e9ec;
+        --ev-text-muted: #9aa4b0;
+        --ev-accent: #5aa0ff;
+        --ev-accent-hover: #7cb2ff;
+        --ev-accent-btn-bg: #1c6fd6;
+        --ev-accent-btn-hover: #1a63c8;
+        --ev-danger: #ff6b6b;
+        --ev-danger-btn-bg: #b03535;
+        --ev-danger-hover: #ff8585;
+        --ev-danger-btn-hover: #c62f2f;
+        --ev-success: #4ade80;
+        --ev-focus-ring: #7cb2ff;
+        --ev-shadow-color: #000000;
+      }
+    }
+
+    /* Explicit toggle wins over the media query above (higher specificity +
+       later source order). */
+    :root[data-theme="dark"] {
+      --ev-bg: #14171a;
+      --ev-surface: #1e2227;
+      --ev-surface-2: #262b31;
+      --ev-border: #2c3238;
+      --ev-border-strong: #6a727c;
+      --ev-text: #e6e9ec;
+      --ev-text-muted: #9aa4b0;
+      --ev-accent: #5aa0ff;
+      --ev-accent-hover: #7cb2ff;
+      --ev-accent-btn-bg: #1c6fd6;
+      --ev-accent-btn-hover: #1a63c8;
+      --ev-danger: #ff6b6b;
+      --ev-danger-btn-bg: #b03535;
+      --ev-danger-hover: #ff8585;
+      --ev-danger-btn-hover: #c62f2f;
+      --ev-success: #4ade80;
+      --ev-focus-ring: #7cb2ff;
+      --ev-shadow-color: #000000;
+    }
+
+    :root[data-theme="light"] {
+      --ev-bg: #ffffff;
+      --ev-surface: #f6f7f9;
+      --ev-surface-2: #eceef2;
+      --ev-border: #d6dae0;
+      --ev-border-strong: #838a93;
+      --ev-text: #1a1d21;
+      --ev-text-muted: #5b6570;
+      --ev-accent: #0f5bc4;
+      --ev-accent-hover: #0c4aa0;
+      --ev-accent-btn-bg: #0f5bc4;
+      --ev-accent-btn-hover: #0c4aa0;
+      --ev-danger: #c62828;
+      --ev-danger-btn-bg: #c62828;
+      --ev-danger-hover: #a71f1f;
+      --ev-danger-btn-hover: #a71f1f;
+      --ev-success: #1a7a3f;
+      --ev-focus-ring: #0f5bc4;
+      --ev-shadow-color: #1a1d21;
+    }
+  }
+}

@@ -1,0 +1,57 @@
+/* ==========================================================================
+ * 10-print.css — print stylesheet (design §6.1)
+ *
+ * Lives in @layer utilities (highest precedence) so print overrides beat the
+ * component layer without !important. Hides interactive chrome and prints the
+ * listing as a plain, ink-frugal table.
+ * ======================================================================== */
+
+@layer utilities {
+  @media print {
+    :root {
+      color-scheme: light;
+    }
+
+    body {
+      background: #fff;
+      color: #000;
+    }
+
+    /* Interactive / navigational chrome is meaningless on paper. */
+    .skip-link,
+    .masthead__utility,
+    .toolbar,
+    .dropzone,
+    .upload,
+    .upload__progress-wrap,
+    .listing__cell--actions,
+    .listing__sort-glyph,
+    .dialog,
+    .flash:empty,
+    .alert:empty {
+      display: none !important;
+    }
+
+    /* Flatten surfaces and shadows so nothing wastes toner. */
+    .toolbar,
+    .listing__row,
+    .masthead,
+    .footer {
+      background: transparent !important;
+      box-shadow: none !important;
+      border-color: #999 !important;
+    }
+
+    /* Keep the listing a compact table on paper; expose link targets. */
+    .listing {
+      content-visibility: visible;
+    }
+    .listing__row {
+      break-inside: avoid;
+    }
+    a {
+      color: #000;
+      text-decoration: underline;
+    }
+  }
+}
