@@ -72,19 +72,16 @@ php build.php && php -l index.php && php tests/run.php && bash tests/smoke.sh
 
 ## Test/build status
 
-`php tests/run.php` → 188 green. **Root `index.php` is the shipped single-file build (1.48 MB).** `php build.php` regenerates it. Remaining: smoke suite + CI + README (10), then verification pass.
+**SHIPPED as v6.0.1.** `php tests/run.php` → 194 green; `bash tests/smoke.sh` → 27 assertions green. Root `index.php` is the built single-file (~1.48 MB); `php build.php` regenerates it (CI enforces `git diff --exit-code index.php`). CI green on **PHP 8.4 AND 8.5**.
 
 ## Next up
 
-- **Chunk 9 (#11):** cutover — point `build.php` at the root `index.php` so the shipped single file replaces the legacy 3853-line script; confirm final size (~1.48 MB, mostly the 838 KB icon set).
-- **Chunk 10 (#12):** smoke suite (security test plan §4) + CI wrapper + README rewrite + CI test workflow.
-- Then: verification pass, then the dev-team feature-expansion loop (#15 loop).
-
-Deferred: per-IP throttle (#14).
+- **Feature-expansion loop** — `dev-team-featurefind` → scored gap ledger → per-feature issues → `dev-team-autopilot`. In progress.
+- Deferred: per-IP throttle (#14).
 
 ## Automation
 
-- **CI status:** `.github/workflows/ci.yml` (8.4+8.5 matrix) is committed and valid, but GitHub returned `startup_failure` for both the push and pull_request runs on the feature branch — the standard cause is that Actions only registers/runs workflows once they're on the DEFAULT branch (`main`). Merging PR #20 lands the workflows on main and activates CI for subsequent pushes/PRs (and fires the release). Pre-merge, local verification stands in: 194 unit tests + 27 smoke assertions + the adversarial Fable 5 round (8.4 full; 8.5 static-scanned).
+- **CI:** `.github/workflows/ci.yml` (PHP 8.4+8.5 matrix, build-integrity gate) is registered and **green on `main`**. (It `startup_failure`d while only on the feature branch — Actions registers workflows from the default branch; merging fixed it.)
 - `.github/workflows/release.yml` — on merge to `main` touching `index.php`/`README.md` (or manual dispatch), packages a `phpEvoDirLis-vX.zip` (index.php + README + SHA-256) and publishes a GitHub Release. Tag = `v${BASE_VERSION}.${run_number}`.
 - CI test workflow to be added in Chunk 10.
 
