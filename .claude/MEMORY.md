@@ -13,14 +13,20 @@ Durable, repo-local facts and decisions. Keep entries short; append as decisions
 
 ## Workflow conventions (as directed by the user)
 
-- Deep planning / analysis / orchestration: sequential (not parallel) **Fable 5** agents, fallback **Opus**; retry Fable 5 each new round.
-- Implementation: **Sonnet/Haiku** as appropriate; **Opus** for genuinely complex/security-critical work. Optimise credit/token use but get it right first time.
-- After each chunk of work: update GitHub issues individually, commit, and update `.claude/HANDOFF.md`.
+**Full, current list: `.claude/STANDING-RULES.md` (R1–R12). That file wins if anything here disagrees.** Summary:
+
+- Plain English, no jargon (R1). Update HANDOFF as you go (R2).
+- Deep planning / analysis: sequential (not parallel) **Opus 5.5** agents — replaced Fable 5 on 2026-09-23 because Opus is now cheaper and at least as good. Implementation: **Sonnet/Haiku**; **Opus** for complex/security-critical work. GIRFT (R3).
+- Cross-AI checking: build with Claude, review with Codex (and vice versa) — review/fix/re-review until clean (R4, R10).
+- After each task: commit + push to the working branch (→ `alpha`), update GitHub issues individually, update `.claude/` and `.OpenAI/` memory/context, update HANDOFF (R5).
+- One working branch, one PR into `alpha` later — no PR stacking (R11).
+- If an AI tool is unavailable/out of credits, hand off to another and switch back ASAP, then do a full review (R12).
 - Create GitHub issues for **all** changes / new features / additions. Feature expansion via the dev-team plugin (`dev-team-featurefind` → `dev-team-autopilot` loop), syncing the ledger to issues.
-- Work autonomously; only pause for genuine confirmation/clarification.
+- Work autonomously; raise questions up-front; progress updates as a task table (R8, R9).
 
 ## Key references
 
 - Plans: `docs/plans/01-architecture.md`, `02-security.md`, `03-design.md` (+ `04-markup-contract.md` once written by Chunk 7b).
 - GitHub: epic **#1**; chunks **#2–#12** (chunk N = issue N+2); security tracker **#13**; per-IP throttle follow-up **#14**.
-- Branch: `modernize-php85`.
+- Working branch: `claude/lucid-bohr-edi9u9` → targets `alpha` (not yet created — see HANDOFF open questions). `modernize-php85` merged to `main` via #20 (v6.0.1).
+- No API: the app serves only HTML pages + form posts, so no OpenAPI/Swagger docs apply (STANDING-RULES R6).

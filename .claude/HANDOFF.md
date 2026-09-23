@@ -1,6 +1,54 @@
-# HANDOFF — phpEvoDirLis modernisation
+# HANDOFF — phpEvoDirLis
 
-Living document. Update it at the end of every chunk of work so anyone can resume cold.
+Living document. Update it **as you go** (see `.claude/STANDING-RULES.md` R2) so anyone — any person or AI tool — can resume cold.
+
+---
+
+## ▶ RESUME HERE (fresh session, clean chat history)
+
+**Last updated:** 2026-09-23 ~20:15 UTC, by Claude Code (cloud session on branch `claude/lucid-bohr-edi9u9`).
+
+### 1. Read these first, in this order
+1. `.claude/STANDING-RULES.md` — **how we work** (plain English, model routing, Codex review loop, no PR stacking, AI fallback, etc.). Mandatory.
+2. This file — **where we are**.
+3. `.claude/MEMORY.md` (lasting decisions) and `.claude/CONTEXT.md` (how the code is laid out).
+
+### 2. Where we are right now (plain English)
+- The big modernisation is **finished and released as v6.0.1**. It is merged into `main` (merge commit `4127ce0`, PR #20). Automatic checks pass on PHP 8.4 and 8.5.
+- All 194 unit tests and 27 security checks pass.
+- **Only one GitHub issue is still open: #14** (block repeated wrong-password attempts per visitor IP address, not just per browser session). Deferred, not started.
+- **No pull requests are open.**
+- The working branch `claude/lucid-bohr-edi9u9` is **identical to `main`** plus this session's documentation/rules commit. No code changes are in progress — nothing is half-done.
+- The **feature-expansion loop** (find missing features → one issue each → build them) was planned as the next phase but **has not produced anything yet** — no feature list or issues exist for it.
+
+### 3. What happened in the session that wrote this (2026-09-23)
+- Standing rules were revised and written down in one place: `.claude/STANDING-RULES.md` (new).
+- Root `CLAUDE.md` (for Claude Code) and `AGENTS.md` (for Codex and other tools) were added so every fresh session automatically loads the rules.
+- `.OpenAI/` folder added with Codex memory/context, mirroring `.claude/`.
+- Planning model changed from Fable 5 to **Opus 5.5** (sequential agents); building stays Sonnet/Haiku (Opus if complex).
+- The user plans a **Codex review at 00:08** and may restart the session beforehand to update Claude Code. That review is run by the user outside this cloud container (Codex is not installed here).
+
+### 4. What to do next (queue)
+| # | Task | Status |
+|---|------|--------|
+| 1 | Get the user's answers to the open questions below | ⏳ waiting on user |
+| 2 | Pick up the results of the user's 00:08 Codex review: fix every finding, re-review until clean (rule R10) | ⏳ after review runs |
+| 3 | Thorough documentation pass (rule R6): README, `docs/plans/*`, `.claude/`, `.OpenAI/`. No API exists → no Swagger needed (see R6 note) | queued |
+| 4 | Feature-expansion loop: `dev-team-featurefind` → feature list → one issue each → `dev-team-autopilot` | queued |
+| 5 | Issue #14 — per-IP wrong-password throttle | queued (deferred) |
+| 6 | When the user asks: one PR from the working branch into `alpha` (rule R11) | later |
+
+### 5. Open questions for the user (asked 2026-09-23)
+1. **There is no `alpha` branch yet** (only `main` exists). Should it be created from `main`, and should the working branch `claude/lucid-bohr-edi9u9` be the one that eventually goes into it?
+2. **Device-wide AI-fallback rule:** this cloud container is thrown away after the session, so a rule saved to its home folder does not survive. It has been saved there anyway and into this repo, but to make it truly device-wide the user needs to paste it into `~/.claude/CLAUDE.md` (and `~/.codex/AGENTS.md`) on their own computer. The text to paste is rule R12 in `.claude/STANDING-RULES.md`.
+3. **Codex / dev-team plugins are not installed in this cloud container**, so Codex reviews can't be started from here. Should reviews keep being run by the user on their machine, or should Codex be added to this cloud environment's setup?
+
+### 6. Environment notes for a fresh session
+- Cloud container: PHP CLI available; no `gh` CLI — use the GitHub tools instead. No Codex CLI, no dev-team plugins installed here.
+- Repo: `Salem874/phpEvoDirLis`. Working branch: **`claude/lucid-bohr-edi9u9`** → will target **`alpha`**. (Old branch `modernize-php85` is fully merged and no longer used.)
+- Check before every push: `php build.php && php -l index.php && php tests/run.php && bash tests/smoke.sh`
+
+---
 
 ## Mission
 
@@ -28,7 +76,7 @@ The single-file drop-in (`index.php` at repo root) is the product's value propos
 - `docs/plans/02-security.md` — threat model + V1–V18 + remediation spec + executable security test plan.
 - `docs/plans/03-design.md` — UI/responsive/a11y/icon spec.
 
-Produced by 3 sequential Fable 5 deep-planning agents.
+Produced by 3 sequential Fable 5 deep-planning agents (planning now uses Opus 5.5 — see STANDING-RULES R3).
 
 ## GitHub issues
 
@@ -40,8 +88,8 @@ Workflow: per chunk → implement → run tests → update the chunk issue → c
 
 ## Environment
 
-- Local PHP: **8.4.23 CLI** (no 8.5 binary, no Composer locally). node 22 + npm available (for SVGO on icons). `gh` authed as `Salem874`.
-- Branch: **`modernize-php85`** (off `main`).
+- (Historical, original local machine) PHP **8.4.23 CLI**, node 22 + npm, `gh` authed as `Salem874`. See "Environment notes" at the top for the current cloud session.
+- Branch: was **`modernize-php85`** (merged into `main` via #20). Now **`claude/lucid-bohr-edi9u9`** → `alpha`.
 - Baseline fixture + captured pre-work behaviour (incl. live XSS PoC) in the session scratchpad.
 
 ## Full CI command (goal)
@@ -69,6 +117,8 @@ php build.php && php -l index.php && php tests/run.php && bash tests/smoke.sh
 | 2026-07-19 | Chunk 9 (#11 cutover) | ✅ | `build.php` now writes the shipped root `index.php` (v6.0.0, stable version stamp — no per-commit churn). Legacy 3853-line file replaced by the 4617-line built single file (1.48 MB). Smoke test against the shipped file passes. 188 tests. Commit pending. |
 | 2026-07-19 | Chunk 10 (#12 ✅) | ✅ | `tests/smoke.sh` (27 security assertions incl. CSRF success path, both traversal forms, auth-gate fixture) + `tests/ci.sh` + `.github/workflows/ci.yml` (8.4+8.5 matrix, build-integrity gate) + README rewrite. 188 tests. Commit pending. **Core modernisation complete.** |
 | 2026-07-20 | Verification (#13 ✅) | ✅ | Sequential Fable 5 adversarial round (security red-team / correctness / a11y). Jail, auth gate, CSRF, session rotation, escaping, upload/zip all held. Findings fixed: SVG stored-XSS (#17), upload MIME allowlist (#18), 10 WCAG 2.2 AA items (#19). Contrast recomputed independently. 194 tests + smoke green. Commits `91d9761`, `918eeaf`. |
+| 2026-07-20 | Ship (#20 ✅) | ✅ | Merged to `main` as v6.0.1 (`4127ce0`); CI green on PHP 8.4 + 8.5. |
+| 2026-09-23 | Rules & handoff | ✅ | Standing rules revised into `.claude/STANDING-RULES.md`; root `CLAUDE.md` + `AGENTS.md`; `.OpenAI/` Codex memory/context; handoff made restart-ready. Docs only — no code change. |
 
 ## Test/build status
 
@@ -76,14 +126,12 @@ php build.php && php -l index.php && php tests/run.php && bash tests/smoke.sh
 
 ## Next up
 
-- **Feature-expansion loop** — `dev-team-featurefind` → scored gap ledger → per-feature issues → `dev-team-autopilot`. In progress.
-- Deferred: per-IP throttle (#14).
+See the queue in **RESUME HERE** at the top.
 
 ## Automation
 
 - **CI:** `.github/workflows/ci.yml` (PHP 8.4+8.5 matrix, build-integrity gate) is registered and **green on `main`**. (It `startup_failure`d while only on the feature branch — Actions registers workflows from the default branch; merging fixed it.)
 - `.github/workflows/release.yml` — on merge to `main` touching `index.php`/`README.md` (or manual dispatch), packages a `phpEvoDirLis-vX.zip` (index.php + README + SHA-256) and publishes a GitHub Release. Tag = `v${BASE_VERSION}.${run_number}`.
-- CI test workflow to be added in Chunk 10.
 
 ## Feature-expansion loop (after core lands)
 
@@ -91,4 +139,4 @@ Once the modernisation is verified, run `dev-team-featurefind` to produce a scor
 
 ## Maintaining `.claude/`
 
-Keep these three current: **MEMORY.md** (durable decisions), **CONTEXT.md** (orientation/architecture), **HANDOFF.md** (live per-chunk status). Update HANDOFF after every chunk; add to MEMORY when a lasting decision is made.
+Keep these current: **STANDING-RULES.md** (how we work), **MEMORY.md** (durable decisions), **CONTEXT.md** (orientation/architecture), **HANDOFF.md** (live status — update as you go). Mirror MEMORY/CONTEXT into `.OpenAI/` for Codex after each task.
